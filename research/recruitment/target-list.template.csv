@@ -1,0 +1,6 @@
+id,type,area,channel,status,next_step,next_step_date,has_pos_or_sheet,notes
+T01,bakery,"<locality, city>",walk-in,not_contacted,visit 4-6 pm (after rush),,unknown,
+T02,sweet_shop,"<locality, city>",whatsapp,not_contacted,send intro message,,unknown,
+T03,home_baker,"<city>",instagram_dm,not_contacted,send DM,,unknown,
+T04,cafe,"<locality, city>",referral,not_contacted,ask <friend/family> for intro,,unknown,
+T05,cloud_kitchen,"<city>",instagram_dm,not_contacted,send DM,,unknown,

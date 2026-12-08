@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*service-account*.json
+.streamlit/secrets.toml
+
+# Data: raw/public downloads and pilot exports stay local
+data/raw/*
+data/pilots/*
+data/warehouse/*
+!data/**/.gitkeep
+*.duckdb
+*.duckdb.wal
+
+# Recruitment tracker with real names/contacts stays local (template is committed)
+research/recruitment/target-list.csv
+research/recruitment/funnel-tracker.csv
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
