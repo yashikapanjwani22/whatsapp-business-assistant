@@ -1,0 +1,8 @@
+name,unit_price,unit_cost,salvage_value,batch_size,shelf_life_days,min_display_qty
+Pav (pack of 6),30,12,0,12,1,6
+Bun maska,25,9,0,6,1,4
+Veg puff,25,10,0,6,1,6
+Cream roll,30,12,0,6,1,4
+Plain cake slice,40,15,5,8,2,4
+Black forest cake 1kg,600,260,0,1,2,1
+Rusk (200 g),40,16,8,1,30,0

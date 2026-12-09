@@ -21,10 +21,10 @@ Acceptance criteria:
 * TC-2.3 Given an item catalogue CSV of 30 rows, when I import it, then all valid rows are saved and invalid rows are listed with reasons.
 
 Traces to: BR-2, BR-9 / FR-2",High,3,prepwise,must
-103,1,Story,US-3 Generate the owner's Sheet and secret link,"As the product owner I want one command to create the owner's Sheet from the template and a personal link so that a new business is ready in minutes.
+103,1,Story,US-3 Set up the owner's Sheet and secret link,"As the product owner I want one command to turn a blank shared Sheet into the owner's log, and a personal link so that a new business is ready in minutes.
 
 Acceptance criteria:
-* TC-3.1 Given an onboarded business, when I run the setup command, then a Sheet with a ""Daily log"" tab, validation, protected columns and Hindi labels is shared with the owner's email.
+* TC-3.1 Given an onboarded business and a blank Sheet shared with the service account and the owner, when I run `prepwise setup-sheet`, then the Sheet has a ""Daily log"" tab with validation, protected columns and Hindi labels, and running it again changes nothing.
 * TC-3.2 Given the generated link, when it is opened, then the owner view loads for that business only, and the database stores only a hash of the token.
 
 Traces to: BR-3, BR-7, BR-9 / FR-3, FR-13",High,5,prepwise,must

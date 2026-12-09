@@ -34,3 +34,8 @@ Also: `recommendations` is unique on `(item_id, target_date)` (the latest run wi
 - Blinding is enforced in the database: the owner role can see only `treatment` recommendations (FR-10).
 - Additions to the brief's model: `log_source` gains `'synthetic'` (with a check that `is_synthetic` matches); `businesses.is_demo`; `overrides.reason` is an enum (order/weather/festival/other) plus an optional note (US-11); a unique partial index serves as the pipeline run lock (FR-20); a trigger stops changes to experiment days that have started.
 **Consequences:** the app must use `db.as_owner()` for every owner-view query; that is a code-review rule for Stage 7. Tests prove isolation against real Postgres in CI (a service container) and against Supabase in a schema that is rolled back.
+
+## D4 · 2026-12-09 · The product owner creates each Sheet; Prepwise formats it
+**Context:** FR-3 planned for Prepwise to create the owner's Sheet. Google service accounts have no Drive storage of their own, so they can't own new files, and the workaround (domain-wide delegation) needs Google Workspace.
+**Decision:** the product owner creates a blank Sheet in their own Drive and shares it with the owner and with `prepwise-sheets@…` as Editor. `prepwise setup-sheet` then formats it: tabs, Hindi/English headers, validation, warning-only protection of Prepwise columns, the first day's rows. Re-running is safe and never overwrites logged rows.
+**Consequences:** about 1 extra minute per onboarding. The owner's email stays in Drive sharing and never passes through Prepwise (good for BR-7). Protection is *warning-only*: true locking would also lock out the product owner. FR-3 and US-3/TC-3.1 were reworded; the Jira CSV was regenerated.

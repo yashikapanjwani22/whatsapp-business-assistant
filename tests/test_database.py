@@ -6,9 +6,7 @@ rolled back, so the target database is left unchanged. Set PREPWISE_TEST_DATABAS
 """
 
 import datetime as dt
-import os
 import uuid
-from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
@@ -22,22 +20,6 @@ from prepwise.costs import money_lost
 pytestmark = pytest.mark.db
 
 TOKEN_A, TOKEN_B = "token-a-" + "x" * 20, "token-b-" + "y" * 20
-
-
-@pytest.fixture
-def conn() -> Iterator[psycopg.Connection]:
-    url = os.environ.get("PREPWISE_TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("PREPWISE_TEST_DATABASE_URL not set")
-    with (
-        psycopg.connect(url, prepare_threshold=None) as connection,
-        connection.transaction(force_rollback=True),
-    ):
-        schema = f"test_{uuid.uuid4().hex[:10]}"
-        connection.execute(sql.SQL("create schema {}").format(sql.Identifier(schema)))
-        connection.execute("select set_config('search_path', %s, true)", (schema,))
-        db.migrate(connection, db.load_migrations())
-        yield connection
 
 
 def insert_business(conn: psycopg.Connection, code: str, token: str) -> uuid.UUID:

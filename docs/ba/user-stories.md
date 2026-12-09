@@ -23,12 +23,12 @@ This file is the single source for [jira-import.csv](jira-import.csv), which `sc
 - **TC-2.2** Given a cost ≥ price or a salvage > cost, when I add the item, then it is rejected and nothing is saved.
 - **TC-2.3** Given an item catalogue CSV of 30 rows, when I import it, then all valid rows are saved and invalid rows are listed with reasons.
 
-### US-3 · Generate the owner's Sheet and secret link
+### US-3 · Set up the owner's Sheet and secret link
 `Priority: Must · Points: 5 · BR: BR-3, BR-7, BR-9 · FR: FR-3, FR-13`
 
-**As the** product owner **I want** one command to create the owner's Sheet from the template and a personal link **so that** a new business is ready in minutes.
+**As the** product owner **I want** one command to turn a blank shared Sheet into the owner's log, and a personal link **so that** a new business is ready in minutes.
 
-- **TC-3.1** Given an onboarded business, when I run the setup command, then a Sheet with a "Daily log" tab, validation, protected columns and Hindi labels is shared with the owner's email.
+- **TC-3.1** Given an onboarded business and a blank Sheet shared with the service account and the owner, when I run `prepwise setup-sheet`, then the Sheet has a "Daily log" tab with validation, protected columns and Hindi labels, and running it again changes nothing.
 - **TC-3.2** Given the generated link, when it is opened, then the owner view loads for that business only, and the database stores only a hash of the token.
 
 ## E2 · Daily logging

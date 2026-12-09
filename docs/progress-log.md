@@ -116,3 +116,17 @@
 - Tests: 76 passing with a database, 97% coverage; 54 passing + 22 skipped without one.
 
 **Next:** Stage 5 part 3: Sheet template generator (FR-3), onboarding CLI (`prepwise onboard`, item import, owner token), holiday calendar load.
+
+## 2026-12-09 · Stage 5: accounts and infrastructure (part 3: onboarding)
+**Done**
+- `prepwise load-calendar`: India public holidays + festival flags from python-holidays (S40), with a festival keyword list. 2026: 18 holidays, 24 festival days. Migration 0004 lets festival-only days (e.g. Raksha Bandhan) carry a name.
+- `prepwise onboard` / `add-items` / `rotate-link` (FR-1, FR-2, FR-13): item CSV checked by the same money rules as the database, with each rejected row listed with its column and reason (TC-2.3); a 192-bit owner token, printed once, stored only as sha256; rotating kills the old link (TC-21.2).
+- `prepwise setup-sheet` (FR-3, per [D4](decision-log.md)): Daily log / Items / How-to tabs, Hindi + English headers, validation (Left ≤ Made, whole numbers, sold-out time within opening hours, item dropdown, closed checkbox), red highlight on errors, warning-only protection of Prepwise columns. Re-running is safe and never overwrites logged rows. Talks to the Sheets REST API through google-auth, with no extra SDK.
+- [Onboarding runbook](runbook-onboarding.md) and [example item CSV](examples/items-example.csv) (illustrative numbers).
+- FR-3 and US-3/TC-3.1 reworded for D4; Jira CSV regenerated.
+- Tests: 109 passing with a database (96% coverage); 77 passing + 32 skipped without one.
+- **Live check (2026-12-09):** a temporary business `TEST-sheet-check` plus a test Sheet. `setup-sheet` ran twice: the second run kept the rows and added no duplicate rules (1 conditional rule, 2 protections). In the Sheet, Made = 10 was accepted; Left = 12 was rejected with the English/Hindi message; a sold-out time of 21:30 was rejected (shop open 08:00–20:00). The temporary business was then deleted from Supabase. The test Sheet stays in the product owner's Drive.
+- Calendar loaded on Supabase: 2024-01-01 to 2027-12-31.
+- **For Stage 6 ingest:** skip rows with no item (empty rows show unticked "Shop closed" boxes); the Sheet doesn't enforce "sold out ⇒ Left = 0" (the database does), so ingest must flag it as a data-quality warning, not crash.
+
+**Next:** Stage 6, the pipeline: ingest, quality checks, demand, forecast, newsvendor, recommendations, write-back, notifications, events, pipeline_runs, nightly workflow. Needs the Brevo key and GitHub secrets.

@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     brevo_api_key: SecretStr | None = None
     brevo_sender_email: str | None = None
     admin_email: str | None = None
+    # Base URL of the owner view; the secret link is <app_url>/?b=<token>. Set in Stage 7.
+    app_url: str = "http://localhost:8501"
 
     # Seconds for every external call; retries use exponential backoff on top.
     http_timeout_s: float = Field(default=20.0, gt=0, le=120)

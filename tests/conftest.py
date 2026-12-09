@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import os
+import uuid
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import psycopg
 import pytest
+from psycopg import sql
+
+from prepwise import db
 
 FIXTURE_ITEMS = {"CROISSANT": "1,20 €", "BAGUETTE": "0,90 €", "TARTELETTE": "3,50 €"}
 
@@ -65,3 +72,20 @@ def small_panel() -> pd.DataFrame:
     panel.loc[panel["date"].isin([dates[16], dates[30]]), "demand"] = np.nan
     panel["item"] = panel["item"].astype("category")
     return panel
+
+
+@pytest.fixture
+def conn() -> Iterator[psycopg.Connection]:
+    """All migrations in a fresh schema, inside a transaction that is always rolled back."""
+    url = os.environ.get("PREPWISE_TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("PREPWISE_TEST_DATABASE_URL not set")
+    with (
+        psycopg.connect(url, prepare_threshold=None) as connection,
+        connection.transaction(force_rollback=True),
+    ):
+        schema = f"test_{uuid.uuid4().hex[:10]}"
+        connection.execute(sql.SQL("create schema {}").format(sql.Identifier(schema)))
+        connection.execute("select set_config('search_path', %s, true)", (schema,))
+        db.migrate(connection, db.load_migrations())
+        yield connection
