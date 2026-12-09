@@ -10,7 +10,7 @@ Every service is on a free tier, and each has its own Prepwise project, separate
 | Brevo (Free, 300 emails/day) | Verified sender; restricted API key `prepwise-2` (send transactional email + read account only); IP blocking for API keys off, because runner IPs change | ✅ Stage 6 | Nightly digest and failure alerts |
 | GitHub Actions secrets | `PREPWISE_DATABASE_URL`, `PREPWISE_GOOGLE_SERVICE_ACCOUNT_JSON`, `PREPWISE_BREVO_API_KEY`, `PREPWISE_BREVO_SENDER_EMAIL`, `PREPWISE_ADMIN_EMAIL` | ✅ Stage 6 | [Nightly workflow](../.github/workflows/nightly.yml) |
 | Supabase Auth | One admin user (the product owner), created in the dashboard; the app accepts only `PREPWISE_ADMIN_EMAIL` | ⏳ Stage 7 | Admin sign-in |
-| Streamlit Community Cloud | App linked to this GitHub repo, entry point `streamlit_app.py` | ⏳ Stage 7 | Owner and admin views |
+| Streamlit Community Cloud | **https://prepwise.streamlit.app**: this repo, `main`, `streamlit_app.py`, Python 3.12; secrets entered by the product owner | ✅ Stage 7 | Owner and admin views |
 
 ## Choices
 - **Session pooler** (`*.pooler.supabase.com:5432`), not the direct connection: the direct host is IPv6-only, and GitHub-hosted runners have no IPv6. Connections also set `prepare_threshold=None`, so switching to the transaction pooler (port 6543) later is safe.
@@ -43,6 +43,7 @@ Every service is on a free tier, and each has its own Prepwise project, separate
   PREPWISE_SUPABASE_ANON_KEY = "…"
   PREPWISE_GOOGLE_SERVICE_ACCOUNT_JSON = '…'   # optional: lets an override update the Sheet at once
   ```
+  Every value needs quotes (double; single around the Google JSON), or Streamlit ignores the whole file. After editing secrets, **Reboot app** (Manage app → ⋮): settings are read at startup.
   Then set `PREPWISE_APP_URL` in `.env` to the app's URL, so the owner links that `prepwise onboard` prints point at it.
 - **Admin user:** Supabase → Authentication → Users → Add user → the admin email and a password of your choice (auto-confirm). Turn off new sign-ups (Authentication → Sign In / Providers → "Allow new users to sign up" off), so nobody else can create a user.
 - **Demo business:** `prepwise demo-tick` creates `DEMO-bakery` and backfills 56 days on first use. The nightly workflow runs it before `prepwise run`.

@@ -160,9 +160,9 @@
 - Tests: 27 new (auth with a fake Supabase, override write-back, form rules, the simulated owner, owner and admin views under RLS, a token that can't touch another business's items, the demo backfill staying out of `core_item_day`). Total coverage 95%; `views/` 100%. The Streamlit pages themselves were checked by hand in a local browser (owner demo, earlier treatment day, admin demo).
 
 **Not done / limits**
-- Deploying to Streamlit Community Cloud and creating the admin user need the product owner's sign-ins (see setup.md).
+- **Deployed (2026-12-09):** https://prepwise.streamlit.app. Checked live: landing page, demo owner view, demo admin view, and the admin sign-in form. Real-admin sign-in waits for the admin user in Supabase Auth.
 - The weekly owner report (FR-15) isn't built yet.
 - The demo's ₹ prices are assumptions and its owner is simulated, so its arm comparison shows how the analysis will look, not whether Prepwise works.
 
-**Next:** deploy; then Stage 8: the SYNTHETIC pilot run.
+**Next:** Stage 8: the SYNTHETIC pilot run.
 
