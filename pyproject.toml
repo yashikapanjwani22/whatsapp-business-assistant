@@ -32,6 +32,9 @@ dev = [
     "pytest-cov>=5",
     "pre-commit>=4",
 ]
+app = [
+    "streamlit>=1.40",  # owner and admin views (Stage 7)
+]
 notebooks = [
     "jupytext>=1.16",
     "nbconvert>=7.16",

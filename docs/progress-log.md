@@ -148,3 +148,21 @@
 - Whether the digest lands in the inbox or in spam (a Gmail sender sent via Brevo) is for the product owner to check.
 
 **Next:** Stage 7: Streamlit owner and admin views, demo business from the public dataset, deploy.
+
+## 2026-12-09 · Stage 7: owner and admin views, demo business
+**Done**
+- **Owner view** (`?b=<token>`, FR-12/13, phone-first, Hindi + English labels): the list for tomorrow (after noon) or today, a banner for the day's arm ("use Prepwise numbers" / "prep as usual" / "still learning" / "not updated"), item · Make · Why, festival note, a print layout (`&print=1`), "Change a number" with a one-tap reason (US-11), the "This week" ₹ card vs the baseline (US-13), and a 1–5 rating (US-22). Every read and write runs as the owner role with the token, so RLS does the access control (D6).
+- **Admin view** (`?page=admin`, FR-14): Supabase Auth sign-in limited to the admin email; per business logging compliance, follow rate, last run with data-quality issues, ₹ lost per item-day by phase and arm, experiment calendar, items (CR, WAPE, ₹ lost/day, overrides) with quick edits, status change, check-in notes and feedback.
+- **Overrides reach the Sheet:** saved overrides pre-fill Made on treatment days at the next write-back, and update the Made cell at once when the row is already there.
+- **Demo business `DEMO-bakery`** (FR-17) from the CC0 Bread Basket dataset (S39): 7 daily items aggregated into `data/demo/bread_basket_daily.csv`, a simulated owner, 28 baseline days then a switchback experiment, `prepwise demo-tick` in the nightly workflow. Created on Supabase with 56 days: the demo admin view shows baseline / control / treatment side by side (simulated, not evidence). Every demo page is bannered "DEMO DATA (public dataset)"; the demo writes nothing.
+- Migration 0006 `item_day_all` (applied on Supabase). Decision D6. Setup steps for Streamlit Cloud and the admin user.
+- The web app imports in about 1 s: the date rule moved out of the pipeline module, so the views no longer load the forecasting libraries.
+- Tests: 27 new (auth with a fake Supabase, override write-back, form rules, the simulated owner, owner and admin views under RLS, a token that can't touch another business's items, the demo backfill staying out of `core_item_day`). Total coverage 95%; `views/` 100%. The Streamlit pages themselves were checked by hand in a local browser (owner demo, earlier treatment day, admin demo).
+
+**Not done / limits**
+- Deploying to Streamlit Community Cloud and creating the admin user need the product owner's sign-ins (see setup.md).
+- The weekly owner report (FR-15) isn't built yet.
+- The demo's ₹ prices are assumptions and its owner is simulated, so its arm comparison shows how the analysis will look, not whether Prepwise works.
+
+**Next:** deploy; then Stage 8: the SYNTHETIC pilot run.
+

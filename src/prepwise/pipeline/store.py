@@ -205,6 +205,20 @@ def arm_for(conn: psycopg.Connection, business: Business, day: dt.date) -> str |
     return row[0] if row else None
 
 
+def latest_overrides(
+    conn: psycopg.Connection, business: uuid.UUID, day: dt.date
+) -> dict[uuid.UUID, int]:
+    """The owner's latest override per item for the day (US-11)."""
+    rows = conn.execute(
+        """select distinct on (o.item_id) o.item_id, o.actual_prep_qty
+           from overrides o join items i on i.id = o.item_id
+           where i.business_id = %s and o.target_date = %s
+           order by o.item_id, o.created_at desc""",
+        (business, day),
+    ).fetchall()
+    return {r[0]: r[1] for r in rows}
+
+
 # ── writes ───────────────────────────────────────────────────────────────────────────
 
 

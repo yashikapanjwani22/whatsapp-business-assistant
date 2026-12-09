@@ -9,7 +9,8 @@ Every service is on a free tier, and each has its own Prepwise project, separate
 | Google service account | `prepwise-sheets@prepwise-517210.iam.gserviceaccount.com`, **no project roles** (it can open only Sheets shared with it); one JSON key | ✅ Stage 5 | Stage 6 |
 | Brevo (Free, 300 emails/day) | Verified sender; restricted API key `prepwise-2` (send transactional email + read account only); IP blocking for API keys off, because runner IPs change | ✅ Stage 6 | Nightly digest and failure alerts |
 | GitHub Actions secrets | `PREPWISE_DATABASE_URL`, `PREPWISE_GOOGLE_SERVICE_ACCOUNT_JSON`, `PREPWISE_BREVO_API_KEY`, `PREPWISE_BREVO_SENDER_EMAIL`, `PREPWISE_ADMIN_EMAIL` | ✅ Stage 6 | [Nightly workflow](../.github/workflows/nightly.yml) |
-| Streamlit Community Cloud | App linked to this GitHub repo | ⏳ Stage 7 | Owner and admin views |
+| Supabase Auth | One admin user (the product owner), created in the dashboard; the app accepts only `PREPWISE_ADMIN_EMAIL` | ⏳ Stage 7 | Admin sign-in |
+| Streamlit Community Cloud | App linked to this GitHub repo, entry point `streamlit_app.py` | ⏳ Stage 7 | Owner and admin views |
 
 ## Choices
 - **Session pooler** (`*.pooler.supabase.com:5432`), not the direct connection: the direct host is IPv6-only, and GitHub-hosted runners have no IPv6. Connections also set `prepare_threshold=None`, so switching to the transaction pooler (port 6543) later is safe.
@@ -18,7 +19,7 @@ Every service is on a free tier, and each has its own Prepwise project, separate
 
 ## Database
 - Migrations: `supabase/migrations/NNNN_name.sql`, applied by `prepwise migrate` (each in its own transaction; `--dry-run` lists pending). The `schema_migrations` ledger stores a checksum per file. Editing an applied file is refused, so changes go in a new migration.
-- Applied on Supabase on 2026-12-09: 0001 schema (14 tables), 0002 RLS + owner role, 0003 `core_item_day` view, 0004 festival names, 0005 per-business run records (`run_businesses`) and run stats. RLS is on for all 16 tables, including the ledger. `anon`/`authenticated` can't read any table.
+- Applied on Supabase on 2026-12-09: 0001 schema (14 tables), 0002 RLS + owner role, 0003 `core_item_day` view, 0004 festival names, 0005 per-business run records (`run_businesses`) and run stats, 0006 `item_day_all` (the ₹ view without the demo filter, for the owner's week card). RLS is on for all 16 tables, including the ledger. `anon`/`authenticated` can't read any table.
 - Privacy model: [D3](decision-log.md#d3--2026-12-09--how-the-database-enforces-privacy-and-small-additions-to-the-data-model).
 - Database tests: `PREPWISE_TEST_DATABASE_URL=… pytest -m db`. Each test builds a throwaway schema inside a transaction that is rolled back, so it is safe to run against Supabase. CI runs them on a Postgres 17 container.
 
@@ -29,6 +30,22 @@ Every service is on a free tier, and each has its own Prepwise project, separate
 - Locally: `prepwise run --dry-run` (rolls everything back, writes and sends nothing); `--code`, `--target YYYY-MM-DD`, `--force`, `--no-email`.
 - GitHub pauses schedules on public repos after 60 days without a commit. Re-enable from the Actions tab.
 - Usage per run (Sheets reads/writes, emails) is stored in `pipeline_runs.stats` (NFR-7).
+
+## Web app (Stage 7)
+- Locally: `pip install -e ".[app]"`, then `streamlit run streamlit_app.py`. It reads the same `.env`.
+- Routes: `/?b=<token>` owner view, `&print=1` print layout, `/?page=admin` admin (sign-in), `/?demo=1` and `/?page=admin&demo=1` public demo.
+- **Deploy on Streamlit Community Cloud:** sign in at share.streamlit.io with GitHub → Create app → this repo, branch `main`, file `streamlit_app.py`, Python 3.12. Under Advanced settings → Secrets, paste root-level TOML (Streamlit exposes root-level secrets as environment variables):
+  ```toml
+  PREPWISE_ENVIRONMENT = "production"
+  PREPWISE_DATABASE_URL = "…"
+  PREPWISE_ADMIN_EMAIL = "…"
+  PREPWISE_SUPABASE_URL = "https://<project>.supabase.co"
+  PREPWISE_SUPABASE_ANON_KEY = "…"
+  PREPWISE_GOOGLE_SERVICE_ACCOUNT_JSON = '…'   # optional: lets an override update the Sheet at once
+  ```
+  Then set `PREPWISE_APP_URL` in `.env` to the app's URL, so the owner links that `prepwise onboard` prints point at it.
+- **Admin user:** Supabase → Authentication → Users → Add user → the admin email and a password of your choice (auto-confirm). Turn off new sign-ups (Authentication → Sign In / Providers → "Allow new users to sign up" off), so nobody else can create a user.
+- **Demo business:** `prepwise demo-tick` creates `DEMO-bakery` and backfills 56 days on first use. The nightly workflow runs it before `prepwise run`.
 
 ## Checking the setup
 ```

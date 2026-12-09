@@ -44,8 +44,12 @@ class Settings(BaseSettings):
     brevo_api_key: SecretStr | None = None
     brevo_sender_email: str | None = None
     admin_email: str | None = None
-    # Base URL of the owner view; the secret link is <app_url>/?b=<token>. Set in Stage 7.
+    # Base URL of the owner view; the secret link is <app_url>/?b=<token>.
     app_url: str = "http://localhost:8501"
+    # Admin sign-in (Supabase Auth). The anon key is a public, API-level key; it is kept
+    # out of the repo anyway. Without these, the admin page refuses to open.
+    supabase_url: str | None = None
+    supabase_anon_key: SecretStr | None = None
 
     # Seconds for every external call; retries use exponential backoff on top.
     http_timeout_s: float = Field(default=20.0, gt=0, le=120)

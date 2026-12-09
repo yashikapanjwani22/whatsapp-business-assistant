@@ -21,7 +21,6 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
-from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -29,6 +28,7 @@ import psycopg
 
 from prepwise.demand import DEFAULT_MAX_SCALE, estimate_demand, linear_profile
 from prepwise.pipeline import store
+from prepwise.pipeline.dates import target_date_for
 from prepwise.pipeline.forecast import NEW_ITEM_MODEL, ItemForecast, build_panel, forecast_business
 from prepwise.pipeline.notify import BusinessList, Mailer, NotifyError, digest, failure_alert
 from prepwise.pipeline.recommend import ItemFacts, quantity, reason
@@ -44,7 +44,6 @@ from prepwise.sheets import SheetsError
 
 log = logging.getLogger(__name__)
 
-CATCH_UP_BEFORE_HOUR = 12
 JUMP_WINDOW_DAYS = 14
 SAFE_ERRORS = (SheetsError, NotifyError, LookupError, ValueError)  # messages hold no data
 
@@ -86,13 +85,6 @@ class RunSummary:
     status: str  # success / partial / failed / busy
     outcomes: list[Outcome] = field(default_factory=list)
     stats: dict[str, int] = field(default_factory=dict)
-
-
-def target_date_for(now: dt.datetime, timezone: str) -> dt.date:
-    local = now.astimezone(ZoneInfo(timezone))
-    if local.hour < CATCH_UP_BEFORE_HOUR:
-        return local.date()
-    return local.date() + dt.timedelta(days=1)
 
 
 def _safe_error(exc: BaseException) -> str:
@@ -310,13 +302,14 @@ def _build(
         arm = "control"
     outcome.arm = arm
     holiday = store.calendar_note(conn, target)
+    overrides = store.latest_overrides(conn, business.id, target)
     recs = []
     for item in active:
         f = forecasts[item.id]
         qty = quantity(f, item.batch_size, item.min_display_qty)
         text = reason(f, _facts(history, item.id, target), target, holiday)
         recs.append((item.id, qty, item.critical_ratio, text))
-        outcome.lines.append(RecLine(item.name, qty, text))
+        outcome.lines.append(RecLine(item.name, qty, text, overrides.get(item.id)))
     store.upsert_recommendations(conn, target, arm, recs, run_id)
 
 

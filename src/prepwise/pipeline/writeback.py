@@ -24,6 +24,7 @@ class RecLine:
     item: str
     qty: int
     reason: str
+    made: int | None = None  # the owner's override (US-11), pre-filled in Made instead
 
 
 def banner(code: str, target: dt.date, arm: str | None) -> str:
@@ -68,15 +69,38 @@ def writeback_updates(
     new_rows: list[list[Any]] = []
     for line in lines:
         value: int | str = line.qty if shown else ""
+        made: int | str = line.made if shown and line.made is not None else value
         found = existing.get(line.item.lower())
         if found is None:
-            new_rows.append([target.isoformat(), line.item, value, value, "", "", False])
+            new_rows.append([target.isoformat(), line.item, value, made, "", "", False])
         elif not found[1]:
             data.append(
-                {"range": f"'{LOG_TAB}'!C{found[0]}:D{found[0]}", "values": [[value, value]]}
+                {"range": f"'{LOG_TAB}'!C{found[0]}:D{found[0]}", "values": [[value, made]]}
             )
     if new_rows:
         first = last_used + 1
         last = first + len(new_rows) - 1
         data.append({"range": f"'{LOG_TAB}'!A{first}:G{last}", "values": new_rows})
     return data
+
+
+def override_update(
+    rows: Sequence[Sequence[Any]], target: dt.date, item: str, qty: int
+) -> list[dict[str, Any]]:
+    """Set Made for one item on the target date (TC-11.1), unless it is already logged.
+
+    Returns no updates when the row isn't there yet: the nightly run writes it with the
+    override already applied.
+    """
+    for offset, row in enumerate(rows):
+        name = cell(row, COL["item"])
+        if name is None or str(name).lower() != item.lower():
+            continue
+        try:
+            day = parse_date(cell(row, COL["date"]))
+        except BadCell:
+            continue
+        if day == target and cell(row, COL["left"]) is None:
+            number = FIRST_DATA_ROW + offset
+            return [{"range": f"'{LOG_TAB}'!D{number}", "values": [[qty]]}]
+    return []

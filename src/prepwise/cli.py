@@ -311,6 +311,37 @@ def plan_experiment(
         typer.echo(f"  {a.date} {a.date:%a}  week {a.block_id}  {a.arm}")
 
 
+@app.command("demo-prepare")
+def demo_prepare(
+    raw: Path = typer.Option(..., help="bakery_sales_revised.csv from the S39 zip (CC0)."),
+) -> None:
+    """Aggregate the public dataset into data/demo/bread_basket_daily.csv (run once)."""
+    from prepwise import demo
+
+    daily = demo.build_daily(raw)
+    demo.write_daily(daily)
+    days = daily["day"].nunique()
+    typer.echo(f"wrote {len(daily)} rows ({days} trading days) to {demo.DAILY_CSV}")
+
+
+@app.command("demo-tick")
+def demo_tick(
+    history_days: int = typer.Option(56, min=28, help="Days to backfill on the first call."),
+) -> None:
+    """Bring the DEMO business up to date (FR-17). Run before `prepwise run`."""
+    from zoneinfo import ZoneInfo
+
+    from prepwise import demo
+    from prepwise.pipeline.dates import target_date_for
+
+    # Log every day the coming run treats as history: after noon that includes today
+    # (the simulated owner logs at closing), before noon it ends yesterday.
+    target = target_date_for(dt.datetime.now(ZoneInfo("Asia/Kolkata")), "Asia/Kolkata")
+    with _connect() as conn:
+        logged = demo.tick(conn, target, history_days)
+    typer.echo(f"{demo.DEMO_CODE}: {logged} day(s) logged up to {target - dt.timedelta(days=1)}")
+
+
 @app.command("run")
 def run_nightly(
     code: list[str] = typer.Option([], help="Only these business codes (repeatable)."),
