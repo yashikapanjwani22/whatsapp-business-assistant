@@ -344,6 +344,13 @@ class SheetsClient:
     def clear(self, spreadsheet_id: str, a1_range: str) -> None:
         self._call("POST", f"{API}/{spreadsheet_id}/values/{a1_range}:clear")
 
+    def read_log(self, spreadsheet_id: str) -> list[list[Any]]:
+        """Daily-log rows from row 3, unformatted (dates as serials, times as day fractions)."""
+        rng = f"'{LOG_TAB}'!A{FIRST_DATA_ROW}:G"
+        params = {"valueRenderOption": "UNFORMATTED_VALUE", "dateTimeRenderOption": "SERIAL_NUMBER"}
+        result = self._call("GET", f"{API}/{spreadsheet_id}/values/{rng}", params=params)
+        return list(result.get("values", []))
+
     def is_log_empty(self, spreadsheet_id: str) -> bool:
         rng = f"'{LOG_TAB}'!A{FIRST_DATA_ROW}:B{FIRST_DATA_ROW}"
         result = self._call("GET", f"{API}/{spreadsheet_id}/values/{rng}")

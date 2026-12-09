@@ -35,4 +35,4 @@ jobs:
         run: ruff format --check .
       - name: Tests with coverage
         run: pytest
-# Stage 6 adds the nightly fixture timing check.
+# The tests include the nightly timing check: 3 businesses × 30 items in < 2 min (NFR-1).

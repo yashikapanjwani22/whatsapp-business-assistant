@@ -130,3 +130,21 @@
 - **For Stage 6 ingest:** skip rows with no item (empty rows show unticked "Shop closed" boxes); the Sheet doesn't enforce "sold out ⇒ Left = 0" (the database does), so ingest must flag it as a data-quality warning, not crash.
 
 **Next:** Stage 6, the pipeline: ingest, quality checks, demand, forecast, newsvendor, recommendations, write-back, notifications, events, pipeline_runs, nightly workflow. Needs the Brevo key and GitHub secrets.
+
+## 2026-12-09 · Stage 6: the nightly pipeline
+**Done**
+- Accounts finished: Brevo sender verified, a restricted API key (send transactional email + read account only), IP blocking off for API keys; the five GitHub Actions secrets added by the product owner. `check-config --live` now also checks Brevo by listing senders, without sending anything. All three services OK. The repo was pushed to GitHub for the first time; CI passes.
+- `prepwise run` (package `prepwise.pipeline`), per business in its own transaction: read the Sheet → data-quality checks (FR-5: 7 failure rules, 4 warning rules) → changed-row upsert of logs, open/closed days and `log_submitted` events → censored-demand estimates (FR-6) → AutoETS for items with ≥ 14 days, "same weekday last week" for new ones (FR-7) → critical-ratio quantile, whole batches, never 0 (FR-8) → rule-based reasons ≤ 60 characters (FR-9) → recommendations with the pre-registered arm (FR-10) → write-back to the Sheet (FR-11). Then one digest email with every list and a wa.me link, and an alert naming any failed business and step (FR-20).
+- Run lock, stale-lock release, per-business run records (`run_businesses`, migration 0005, applied on Supabase), usage counters per run (NFR-7), `--dry-run`.
+- `prepwise plan-experiment`: seeded day-level switchback, balanced by weekday (FR-10, TC-15.1). Started days can't change (TC-15.2).
+- Nightly workflow: 22:30 IST plus a 05:00 IST catch-up; started by hand, it defaults to a dry run.
+- Design choices recorded as [D5](decision-log.md); FR-4 and FR-11 reworded to match.
+- Tests: 176 passing with a database (94% coverage). 61 new: parsing and every data-quality rule, forecasts, quantities and reasons, the experiment plan, write-back, email, and end-to-end runs covering idempotency (TC-14.1), one broken Sheet not blocking others (TC-14.3), the run lock (TC-17.2), catch-up skip, dry run, email failure, rollback on a failed step, and **3 businesses × 30 items in 16 s** (NFR-1 budget: 2 min).
+- **Live check (2026-12-09):** a temporary business `TEST-pipeline-check` with 22 days of generated test logs in the Stage 5 test Sheet. Dry run, then a real run for Thu 10 Dec: 154 rows ingested, the planted bad row (Left 14 > Made 10) rejected and named, quantities in whole trays (e.g. Pav 36 = 3 × 12), 7 rows written for tomorrow, digest email accepted by Brevo. A forced re-run added no rows. A treatment day showed the numbers in Recommended and Made and the "use Prepwise numbers" banner. The temporary business was then deleted; the test Sheet keeps the rows.
+
+**Not done / limits**
+- Weekly owner report (FR-15) and the owner and admin views (FR-12, FR-14): Stage 7.
+- The intraday profile is the linear default for every business (no business has supplied sale times).
+- Whether the digest lands in the inbox or in spam (a Gmail sender sent via Brevo) is for the product owner to check.
+
+**Next:** Stage 7: Streamlit owner and admin views, demo business from the public dataset, deploy.

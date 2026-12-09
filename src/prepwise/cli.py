@@ -1,7 +1,7 @@
 """Command-line entry point: ``prepwise <command>``.
 
-Commands are added stage by stage (migrate, onboard, ingest, run-nightly, backtest,
-assign-experiment, report, export-powerbi, delete-business).
+Commands are added stage by stage (migrate, onboard, setup-sheet, run, plan-experiment,
+backtest; later report, export-powerbi, delete-business).
 """
 
 from __future__ import annotations
@@ -281,6 +281,95 @@ def setup_sheet(
             )
     rows_note = f"first day {day} written" if wrote_rows else "existing rows kept"
     typer.echo(f"sheet ready for {code}: {len(item_rows)} items, {rows_note}")
+
+
+@app.command("plan-experiment")
+def plan_experiment(
+    code: str = typer.Option(..., help="Business code."),
+    start: str = typer.Option(..., help="First day of the experiment (YYYY-MM-DD)."),
+    weeks: int = typer.Option(4, min=2, help="Whole weeks; each weekday gets both arms."),
+    seed: int = typer.Option(..., help="Fixed seed: publish it so the plan can be re-derived."),
+) -> None:
+    """Pre-register the switchback calendar (FR-10, US-15). Started days never change."""
+    from prepwise.onboarding import business_id
+    from prepwise.pipeline.experiment import plan_calendar, save_calendar
+
+    plan = plan_calendar(dt.date.fromisoformat(start), weeks, seed)
+    with _connect() as conn:
+        try:
+            business_uuid = business_id(conn, code)
+        except LookupError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(code=1) from None
+        saved = save_calendar(conn, business_uuid, plan, dt.date.today())
+    treated = sum(a.arm == "treatment" for a in plan)
+    typer.echo(
+        f"{code}: {len(plan)} days planned ({treated} treatment, {len(plan) - treated} control), "
+        f"{saved} saved (days already started are left as they were); seed {seed}"
+    )
+    for a in plan:
+        typer.echo(f"  {a.date} {a.date:%a}  week {a.block_id}  {a.arm}")
+
+
+@app.command("run")
+def run_nightly(
+    code: list[str] = typer.Option([], help="Only these business codes (repeatable)."),
+    target: str | None = typer.Option(None, help="Target date (default: from the clock)."),
+    force: bool = typer.Option(False, help="Redo businesses already done for the date."),
+    dry_run: bool = typer.Option(False, help="Roll back all changes; write and send nothing."),
+    email: bool = typer.Option(True, help="Send the digest and failure emails."),
+) -> None:
+    """The nightly run: Sheet → checks → demand → forecast → quantities → Sheet + email."""
+    import logging
+
+    from prepwise.pipeline.notify import BrevoMailer
+    from prepwise.pipeline.run import RunOptions, run_pipeline
+    from prepwise.sheets import SheetsClient
+
+    settings = get_settings()
+    logging.basicConfig(level=settings.log_level, format="%(levelname)s %(name)s: %(message)s")
+    sheets_client = (
+        SheetsClient(settings.google_service_account_json, settings.http_timeout_s)
+        if settings.google_service_account_json
+        else None
+    )
+    mailer = (
+        BrevoMailer(settings.brevo_api_key, settings.brevo_sender_email, settings.http_timeout_s)
+        if settings.brevo_api_key and settings.brevo_sender_email
+        else None
+    )
+    options = RunOptions(
+        codes=code or None,
+        target=dt.date.fromisoformat(target) if target else None,
+        force=force,
+        dry_run=dry_run or settings.dry_run,
+        send_email=email,
+    )
+    with _connect() as conn:
+        summary = run_pipeline(conn, sheets_client, mailer, settings.admin_email, options)
+    if summary.status == "busy":
+        typer.echo("another run is in progress; nothing done")
+        return
+    label = " (dry run: nothing saved, written or sent)" if options.dry_run else ""
+    typer.echo(f"run {summary.run_id}: {summary.status}{label}")
+    for o in summary.outcomes:
+        extra = f" error={o.error}" if o.error else ""
+        typer.echo(
+            f"  {o.code} {o.target} {o.status} step={o.step} arm={o.arm} "
+            f"rows={o.rows_ingested} rejected={o.rows_rejected} issues={len(o.issues)}{extra}"
+        )
+        for issue in o.issues[:20]:
+            where = f" row {issue.row}" if issue.row else ""
+            day = f" {issue.log_date}" if issue.log_date else ""
+            typer.echo(
+                f"    {issue.severity}: {issue.rule}{where}{day} {issue.item or ''}"
+                f" ({issue.detail})"
+            )
+        for line in o.lines:
+            typer.echo(f"    {line.item}: {line.qty}  {line.reason}")
+    typer.echo(f"  usage: {summary.stats}")
+    if summary.status in ("failed", "partial"):
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":  # pragma: no cover

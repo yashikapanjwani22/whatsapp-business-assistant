@@ -9,7 +9,7 @@ from statsforecast.models import AutoETS
 from prepwise.models.baselines import same_weekday_last_week
 
 
-def _fill_closed_days(panel: pd.DataFrame) -> pd.Series:
+def fill_closed_days(panel: pd.DataFrame) -> pd.Series:
     """ETS needs a gap-free series: closed days get last week's value, else the item mean."""
     filled = panel["demand"].fillna(same_weekday_last_week(panel))
     item_mean = panel.groupby("item", observed=True, sort=False)["demand"].transform("mean")
@@ -32,7 +32,7 @@ def ets_forecasts(
         {
             "unique_id": panel["item"].astype(str),
             "ds": panel["date"],
-            "y": _fill_closed_days(panel).astype(float),
+            "y": fill_closed_days(panel).astype(float),
         }
     )
     sf = StatsForecast(models=[AutoETS(season_length=7)], freq="D", n_jobs=1)

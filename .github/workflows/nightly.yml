@@ -1,0 +1,61 @@
+name: Nightly run
+
+# 22:30 India time (17:00 UTC): tomorrow's lists after shops close.
+# 05:00 India time (23:30 UTC): catch-up; businesses already done are skipped (NFR-3).
+# GitHub may start scheduled jobs late by several minutes, and pauses schedules on public
+# repos after 60 days without commits: re-enable from the Actions tab if that happens.
+on:
+  schedule:
+    - cron: "0 17 * * *"
+    - cron: "30 23 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: roll back the database, write no Sheet, send no email"
+        type: boolean
+        default: true
+      code:
+        description: "Only this business code (blank = all)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# Never two runs at once (the database run lock is the second line of defence, FR-20).
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PREPWISE_ENVIRONMENT: production
+      PREPWISE_DATABASE_URL: ${{ secrets.PREPWISE_DATABASE_URL }}
+      PREPWISE_GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.PREPWISE_GOOGLE_SERVICE_ACCOUNT_JSON }}
+      PREPWISE_BREVO_API_KEY: ${{ secrets.PREPWISE_BREVO_API_KEY }}
+      PREPWISE_BREVO_SENDER_EMAIL: ${{ secrets.PREPWISE_BREVO_SENDER_EMAIL }}
+      PREPWISE_ADMIN_EMAIL: ${{ secrets.PREPWISE_ADMIN_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install .
+      - name: Check services
+        # Diagnostic only: the run itself records any failing business and emails the admin.
+        continue-on-error: true
+        run: prepwise check-config --live
+      - name: Run
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          ONLY_CODE: ${{ inputs.code }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ -n "$ONLY_CODE" ]; then args+=(--code "$ONLY_CODE"); fi
+          prepwise run "${args[@]}"
