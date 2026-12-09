@@ -45,7 +45,9 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install
-        run: pip install .
+        # Editable, so the code finds the repo's data/ and supabase/ folders; a plain
+        # install looked for data/demo next to site-packages and failed (found in UAT).
+        run: pip install -e .
       - name: Check services
         # Diagnostic only: the run itself records any failing business and emails the admin.
         continue-on-error: true

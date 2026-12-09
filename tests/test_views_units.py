@@ -220,6 +220,7 @@ def test_committed_demo_file_covers_the_cycle() -> None:
 def test_admin_labels_simulated_businesses() -> None:
     import uuid
 
+    pytest.importorskip("streamlit")  # CI installs the dev extra only, not the app's
     from prepwise.ui.admin_page import _tag
     from prepwise.views.admin import BusinessRow
 

@@ -116,6 +116,9 @@ Prio = MoSCoW. A = automated test file (`tests/…`). M = manual step.
 | 24.1 | Pass | Note "UAT check-in: owner view and Sheet checked." saved and listed under 09 Dec, with the 4-star rating |
 | Found | **Fail → fixed** | Pushes weren't reaching the live app: `requirements.txt` installed the package as a built copy (`.[app]`), so Cloud's "Updated app" kept running the first deploy's code. Rebooted to load 0e4679e; `requirements.txt` now uses `-e .[app]` so later pushes go live |
 | Found | **Fail → fixed** | The admin list labelled the demo "DEMO" but showed the 3 synthetic businesses with no label (honesty rule). Now labelled "· SYNTHETIC", with a caption on their ₹ table; unit test added |
+| Found | **Fail → fixed (not yet re-run)** | The first scheduled nightly (9 Dec, started 23:40 IST, not 22:30, as GitHub delays scheduled runs) failed at the demo step: a plain `pip install .` made the code look for `data/demo/` next to site-packages. The real run was skipped, so no list for Thu 10 Dec and no digest; TC-9.1, TC-6.2 and TC-14.2 are still open. The nightly now installs with `pip install -e .` |
+| Found | **Fail → fixed** | `delete-business` failed for any business with a started experiment day: the arm lock (0001) also blocked the cascade from deleting the business. Migration 0008 allows the delete when the business row is gone; started arms of existing businesses stay locked. Would have failed TC-21.1 |
+| Found | **Fail → fixed** | CI was red after 0e4679e: the admin-label unit test imports the Streamlit page, which CI doesn't install. The test now skips when Streamlit is missing |
 | 9.1, 6.2, 14.2 | Open | Need tonight's 22:30 run |
 
 ## Sign-off
