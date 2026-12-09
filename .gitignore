@@ -37,3 +37,7 @@ research/recruitment/funnel-tracker.csv
 Thumbs.db
 .vscode/
 .idea/
+
+# Owner data exports and report PDFs stay local
+exports/
+reports/

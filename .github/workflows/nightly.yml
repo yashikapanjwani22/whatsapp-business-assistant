@@ -63,3 +63,8 @@ jobs:
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           if [ -n "$ONLY_CODE" ]; then args+=(--code "$ONLY_CODE"); fi
           prepwise run "${args[@]}"
+      - name: Weekly report
+        # FR-15: only acts on Sunday's 22:30 run; the 05:00 catch-up and other nights skip.
+        # Runs even if one business failed above, so the others still get their report.
+        if: ${{ !cancelled() && !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        run: prepwise weekly-report --scheduled

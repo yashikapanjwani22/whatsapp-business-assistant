@@ -23,7 +23,14 @@ BREVO_SEND = "https://api.brevo.com/v3/smtp/email"
 
 
 class Mailer(Protocol):
-    def send(self, to: str, subject: str, text: str, html_body: str) -> None: ...
+    def send(
+        self,
+        to: str,
+        subject: str,
+        text: str,
+        html_body: str,
+        attachments: Sequence[tuple[str, bytes]] = (),
+    ) -> None: ...
 
 
 class NotifyError(RuntimeError):
@@ -37,16 +44,31 @@ class BrevoMailer:
         self._timeout = timeout_s
         self.sent = 0
 
-    def send(self, to: str, subject: str, text: str, html_body: str) -> None:
+    def send(
+        self,
+        to: str,
+        subject: str,
+        text: str,
+        html_body: str,
+        attachments: Sequence[tuple[str, bytes]] = (),
+    ) -> None:
+        """Send one email; ``attachments`` are (file name, bytes) pairs, e.g. PDFs."""
+        import base64
+
         import requests
 
-        payload = {
+        payload: dict[str, object] = {
             "sender": {"name": "Prepwise", "email": self._sender},
             "to": [{"email": to}],
             "subject": subject,
             "textContent": text,
             "htmlContent": html_body,
         }
+        if attachments:
+            payload["attachment"] = [
+                {"name": name, "content": base64.b64encode(data).decode("ascii")}
+                for name, data in attachments
+            ]
         try:
             response = requests.post(
                 BREVO_SEND,

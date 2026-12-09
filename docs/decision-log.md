@@ -66,3 +66,15 @@ Also: `recommendations` is unique on `(item_id, target_date)` (the latest run wi
 - **Events (FR-18):** `owner_view_opened` (or `prep_list_printed`) once per browser session, `override_entered`, `feedback_submitted`. Props hold dates, reasons and ratings only. The demo records none.
 **Consequences:** the app holds one shared database connection per server process (traffic is a handful of users). Streamlit Cloud apps sleep after a few days without visits, so the first visit after a quiet spell is slow (NFR-2 is measured on a warm app).
 
+## D7 · 2026-12-09 · How the SYNTHETIC switchback is run
+**Context:** Stage 8 starts the experiment, and there are still no real businesses (D1). The brief's Section 8 fallback is a SYNTHETIC switchback on public data. The product owner chose to **replay it in one go** rather than run it live for six weeks.
+**Decisions**
+- **Real pipeline, simulated owner.** Each simulated day, the real `run_pipeline` plans the next day from the owner's Sheet. A simulated owner (gut feel = last week + 15%, noise, 85% follow rate, 1% typos) preps and logs. Only the Sheet is simulated, kept in memory. So the data-quality checks, censored demand, forecast, quantities and write-back are all exercised as in production.
+- **Three businesses from two public datasets:** the French bakery (S27) in two seasons, and Bread Basket (S39). The French pair is one shop, so in effect there are two shops. This is stated in the design.
+- **Simulated dates** (26 Oct – 6 Dec 2026), 14 baseline days, then 4 switchback weeks. The calendars and every parameter are pre-registered in [experiment-design.md](experiment-design.md), committed before any switchback day is played.
+- **Kept apart from real operations:** `businesses.is_synthetic` (migration 0007). The real nightly run, the weekly report and the digest never include them. Their rows carry `source = 'synthetic'` and `is_synthetic = true`. When the replay ends, they are set to `ended`.
+- **Precision stated up front:** the minimum detectable effect is about ₹175 per item-day (≈ 38%), against a backtest effect of about 33%. A null result will be reported as "not shown".
+- **UAT** uses a separate real-path test business (UAT-bakery) on the test Sheet, because synthetic businesses don't go through Google Sheets or email. It is deleted after sign-off.
+- **Stage 7 gaps closed here:** the weekly ₹ report with a PDF (US-12, Must), `delete-business` (US-21, Must) and `export-business` (US-20).
+**Consequences:** Stage 9 is the switchback replay plus monitoring (compliance, data quality, iteration log). Stage 10 analyses it against the pre-registered rule. The result speaks to the model against a mechanical owner, not to real adoption.
+

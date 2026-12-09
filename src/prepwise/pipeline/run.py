@@ -62,6 +62,7 @@ class RunOptions:
     force: bool = False
     dry_run: bool = False
     send_email: bool = True
+    synthetic: bool = False  # serve only SYNTHETIC businesses (the replay), never real ones
 
 
 @dataclass
@@ -123,7 +124,7 @@ def _run(
     stats: Counter[str] = Counter()
     outcomes: list[Outcome] = []
     try:
-        for business in store.load_businesses(conn, options.codes):
+        for business in store.load_businesses(conn, options.codes, options.synthetic):
             target = options.target or target_date_for(now, business.timezone)
             if not options.force and store.already_done(conn, business.id, target):
                 outcomes.append(Outcome(business.code, "skipped", "done_earlier", target))
@@ -241,7 +242,7 @@ def _build(
     parsed = parse_log(
         rows, {i.name.lower(): i.id for i in items}, cutoff, business.open_time, business.close_time
     )
-    changed = store.upsert_logs(conn, business.id, parsed.logs)
+    changed = store.upsert_logs(conn, business.id, parsed.logs, business.is_synthetic)
     store.upsert_business_days(conn, business.id, parsed.open_days, parsed.closed_days)
     new_dates = Counter(d for _, d, inserted in changed if inserted)
     store.log_submitted_events(conn, business.id, dict(new_dates))

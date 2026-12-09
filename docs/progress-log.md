@@ -166,3 +166,28 @@
 
 **Next:** Stage 8: the SYNTHETIC pilot run.
 
+## 2026-12-09 · Stage 8: UAT plan, SOP and the pre-registered SYNTHETIC switchback (part 1)
+**Done**
+- **Stage 7 gaps closed:**
+  - Weekly ₹ report (US-12, Must): `prepwise weekly-report`, a one-page PDF per business plus one email to the admin, on Sunday's run. It says "incomplete" under 4 logged days and never goes to the demo.
+  - `prepwise delete-business` (US-21, Must): everything goes by cascade, checked table by table.
+  - `prepwise export-business` (US-20): 4 CSVs, that business only.
+- **SYNTHETIC switchback machinery** (`prepwise.synthetic`, D7):
+  - Three simulated businesses from public data: the French bakery in two seasons, and Bread Basket.
+  - Each runs day by day through the **real** nightly pipeline, with a simulated owner and an in-memory Sheet.
+  - Migration 0007 (`is_synthetic`, applied on Supabase) keeps them out of the real nightly run, reports and email.
+- **[Experiment design](experiment-design.md) (pre-registration):**
+  - Arms, seeds, phases, owner parameters, metrics, analysis plan and decision rule.
+  - Precision note: the minimum detectable effect is ≈ ₹175 per item-day (38%), so the run is underpowered against the backtest's ≈ 33% effect, and the doc says so.
+- **[UAT plan](ba/UAT-plan.md):** every TC, mapped to an automated test and/or a manual check on a real-path test business (UAT-bakery).
+- **[Owner SOP](sop-owner.md):** a one-page routine in English and Hindi.
+- Decision [D7](decision-log.md).
+- Tests: new tests for the report, export, delete, Brevo attachments, the owner rules, the simulated Sheet and a replay through the pipeline in a throwaway schema.
+
+**Not done yet (rest of Stage 8)**
+- Commit and push, so the pre-registration is in git before any switchback day, and the nightly job knows to skip synthetic businesses.
+- Then on Supabase: `synthetic-setup` and the 14-day baseline replay.
+- UAT session with the product owner (needs the admin user in Supabase Auth), then sign-off.
+
+**Next:** Stage 9: the switchback replay (9 Nov – 6 Dec, simulated), monitoring, iteration log.
+

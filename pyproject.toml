@@ -23,6 +23,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "google-auth[requests]>=2.30",
     "requests>=2.31",  # Brevo API (also pulled in by google-auth)
+    "fpdf2>=2.8",  # weekly report PDF (pure Python)
 ]
 
 [project.optional-dependencies]

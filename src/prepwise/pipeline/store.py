@@ -36,6 +36,7 @@ class Business:
     sheet_id: str | None
     status: str
     is_demo: bool
+    is_synthetic: bool = False
 
 
 @dataclass(frozen=True)
@@ -145,14 +146,22 @@ def already_done(conn: psycopg.Connection, business: uuid.UUID, target: dt.date)
 # ── reads ────────────────────────────────────────────────────────────────────────────
 
 
-def load_businesses(conn: psycopg.Connection, codes: Sequence[str] | None) -> list[Business]:
-    """Businesses the pipeline serves: status baseline or pilot (optionally only ``codes``)."""
-    query = """select id, code, timezone, open_time, close_time, sheet_id, status::text, is_demo
-               from businesses where status in ('baseline', 'pilot')"""
-    params: tuple[Any, ...] = ()
+def load_businesses(
+    conn: psycopg.Connection, codes: Sequence[str] | None, synthetic: bool = False
+) -> list[Business]:
+    """Businesses the pipeline serves: status baseline or pilot (optionally only ``codes``).
+
+    The nightly run serves real (and demo) businesses; the synthetic replay serves only
+    SYNTHETIC ones, so the two never mix (0007).
+    """
+    query = """select id, code, timezone, open_time, close_time, sheet_id, status::text, is_demo,
+                      is_synthetic
+               from businesses
+               where status in ('baseline', 'pilot') and is_synthetic = %s"""
+    params: tuple[Any, ...] = (synthetic,)
     if codes:
         query += " and code = any(%s)"
-        params = (list(codes),)
+        params = (synthetic, list(codes))
     rows = conn.execute(query + " order by code", params).fetchall()
     return [Business(*r) for r in rows]
 
@@ -223,15 +232,21 @@ def latest_overrides(
 
 
 def upsert_logs(
-    conn: psycopg.Connection, business: uuid.UUID, logs: Sequence[CleanLog]
+    conn: psycopg.Connection,
+    business: uuid.UUID,
+    logs: Sequence[CleanLog],
+    synthetic: bool = False,
 ) -> list[tuple[uuid.UUID, dt.date, bool]]:
-    """Insert or update Sheet logs. Returns (item, date, inserted?) for rows that changed."""
+    """Insert or update Sheet logs. Returns (item, date, inserted?) for rows that changed.
+
+    A SYNTHETIC business's rows get source 'synthetic' and is_synthetic = true."""
     if not logs:
         return []
     rows = conn.execute(
         """insert into daily_logs (business_id, item_id, log_date, made_qty, leftover_qty,
                                    sold_out_at, source, is_synthetic)
-           select %s, t.item_id, t.log_date, t.made, t.left_qty, t.sold_out, 'sheet', false
+           select %s, t.item_id, t.log_date, t.made, t.left_qty, t.sold_out,
+                  %s::log_source, %s
            from unnest(%s::uuid[], %s::date[], %s::int[], %s::int[], %s::time[])
                 as t(item_id, log_date, made, left_qty, sold_out)
            on conflict (item_id, log_date) do update
@@ -243,6 +258,8 @@ def upsert_logs(
            returning item_id, log_date, (xmax = 0)""",
         (
             business,
+            "synthetic" if synthetic else "sheet",
+            synthetic,
             [x.item_id for x in logs],
             [x.log_date for x in logs],
             [x.made for x in logs],

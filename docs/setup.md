@@ -19,7 +19,7 @@ Every service is on a free tier, and each has its own Prepwise project, separate
 
 ## Database
 - Migrations: `supabase/migrations/NNNN_name.sql`, applied by `prepwise migrate` (each in its own transaction; `--dry-run` lists pending). The `schema_migrations` ledger stores a checksum per file. Editing an applied file is refused, so changes go in a new migration.
-- Applied on Supabase on 2026-12-09: 0001 schema (14 tables), 0002 RLS + owner role, 0003 `core_item_day` view, 0004 festival names, 0005 per-business run records (`run_businesses`) and run stats, 0006 `item_day_all` (the ₹ view without the demo filter, for the owner's week card). RLS is on for all 16 tables, including the ledger. `anon`/`authenticated` can't read any table.
+- Applied on Supabase on 2026-12-09: 0001 schema (14 tables), 0002 RLS + owner role, 0003 `core_item_day` view, 0004 festival names, 0005 per-business run records (`run_businesses`) and run stats, 0006 `item_day_all` (the ₹ view without the demo filter, for the owner's week card). 0007 `businesses.is_synthetic` (SYNTHETIC switchback businesses, D7). RLS is on for all 16 tables, including the ledger. `anon`/`authenticated` can't read any table.
 - Privacy model: [D3](decision-log.md#d3--2026-12-09--how-the-database-enforces-privacy-and-small-additions-to-the-data-model).
 - Database tests: `PREPWISE_TEST_DATABASE_URL=… pytest -m db`. Each test builds a throwaway schema inside a transaction that is rolled back, so it is safe to run against Supabase. CI runs them on a Postgres 17 container.
 
@@ -47,6 +47,16 @@ Every service is on a free tier, and each has its own Prepwise project, separate
   Then set `PREPWISE_APP_URL` in `.env` to the app's URL, so the owner links that `prepwise onboard` prints point at it.
 - **Admin user:** Supabase → Authentication → Users → Add user → the admin email and a password of your choice (auto-confirm). Turn off new sign-ups (Authentication → Sign In / Providers → "Allow new users to sign up" off), so nobody else can create a user.
 - **Demo business:** `prepwise demo-tick` creates `DEMO-bakery` and backfills 56 days on first use. The nightly workflow runs it before `prepwise run`.
+
+## Weekly report, export, delete (Stage 8)
+- `prepwise weekly-report` builds each baseline or pilot business's report for last week and emails the admin, with one PDF per business attached. The nightly workflow calls it with `--scheduled`, so it acts only on Sunday's 22:30 run. `--no-email --out reports` saves the PDFs locally; `reports/` is git-ignored. Demo and synthetic businesses never get one.
+- `prepwise export-business --code X` writes 4 CSVs (items, logs, recommendations, overrides) to `exports/X/` (git-ignored).
+- `prepwise delete-business --code X --yes` deletes the business and, by cascade, every row it owns. It can't be undone.
+
+## SYNTHETIC switchback (Stage 8–9, D7)
+- Needs the raw datasets in `data/raw/french_bakery/` and `data/raw/s39/` (not in git).
+- `prepwise synthetic-setup` creates SYN-FR-A, SYN-FR-B and SYN-UK with their pre-registered calendars. `prepwise synthetic-replay --until YYYY-MM-DD` plays the days, and can stop and resume. `prepwise synthetic-precision` prints the precision note.
+- The simulated Sheets are saved in `data/pilots/synthetic/` (git-ignored). Deleting them while the replay is half done would make the owner start over, so don't.
 
 ## Checking the setup
 ```

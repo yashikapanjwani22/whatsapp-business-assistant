@@ -1,7 +1,7 @@
 """Command-line entry point: ``prepwise <command>``.
 
 Commands are added stage by stage (migrate, onboard, setup-sheet, run, plan-experiment,
-backtest; later report, export-powerbi, delete-business).
+backtest, weekly-report, export-business, delete-business; later export-powerbi).
 """
 
 from __future__ import annotations
@@ -401,6 +401,147 @@ def run_nightly(
     typer.echo(f"  usage: {summary.stats}")
     if summary.status in ("failed", "partial"):
         raise typer.Exit(code=1)
+
+
+@app.command("weekly-report")
+def weekly_report(
+    week_end: str | None = typer.Option(None, help="Any day of the week (default: last Sunday)."),
+    code: list[str] = typer.Option([], help="Only these business codes (repeatable)."),
+    scheduled: bool = typer.Option(
+        False, help="Nightly use: do nothing unless it is Sunday evening in India."
+    ),
+    email: bool = typer.Option(True, help="Email the reports to the admin, PDFs attached."),
+    out: Path | None = typer.Option(None, help="Also save the PDFs in this folder."),
+) -> None:
+    """Weekly ₹ report per business (FR-15, US-12), never for the demo business."""
+    from zoneinfo import ZoneInfo
+
+    from prepwise import report
+    from prepwise.pipeline.notify import BrevoMailer
+
+    settings = get_settings()
+    now = dt.datetime.now(ZoneInfo("Asia/Kolkata"))
+    if scheduled and not (now.weekday() == 6 and now.hour >= 12):
+        typer.echo("not Sunday evening in India: no weekly report")
+        return
+    day = dt.date.fromisoformat(week_end) if week_end else now.date()
+    day -= dt.timedelta(days=(day.weekday() + 1) % 7)  # back to that week's Sunday
+    if day > now.date():  # pragma: no cover - only for dates typed in the future
+        day -= dt.timedelta(days=7)
+    with _connect() as conn:
+        reports = [
+            report.build_report(conn, business, biz_code, day)
+            for business, biz_code in report.reportable(conn, code or None)
+        ]
+    if not reports:
+        typer.echo("no businesses in baseline or pilot: nothing to report")
+        return
+    files = [(report.pdf_name(r), report.render_pdf(r)) for r in reports]
+    for r in reports:
+        typer.echo(f"{r.code}: " + " | ".join(report.summary_lines(r)))
+    if out:
+        out.mkdir(parents=True, exist_ok=True)
+        for name, data in files:
+            (out / name).write_bytes(data)
+        typer.echo(f"saved {len(files)} PDF(s) in {out}")
+    if not email:
+        return
+    if not (settings.brevo_api_key and settings.brevo_sender_email and settings.admin_email):
+        typer.echo("Brevo or PREPWISE_ADMIN_EMAIL not set: not emailed", err=True)
+        raise typer.Exit(code=1)
+    subject, text, html_body = report.email_bodies(reports)
+    mailer = BrevoMailer(
+        settings.brevo_api_key, settings.brevo_sender_email, settings.http_timeout_s
+    )
+    mailer.send(settings.admin_email, subject, text, html_body, files)
+    typer.echo(f"emailed {len(files)} report(s) to the admin")
+
+
+@app.command("export-business")
+def export_business(
+    code: str = typer.Option(..., help="Business code."),
+    out: Path = typer.Option(Path("exports"), help="Folder for the CSV files (git-ignored)."),
+) -> None:
+    """Export one business's items, logs, recommendations and overrides as CSV (US-20)."""
+    from prepwise.datarights import export_business as export
+
+    with _connect() as conn:
+        try:
+            counts = export(conn, code, out / code)
+        except LookupError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(code=1) from None
+    typer.echo(f"exported {code} to {out / code}: {counts}")
+
+
+@app.command("delete-business")
+def delete_business(
+    code: str = typer.Option(..., help="Business code."),
+    yes: bool = typer.Option(False, "--yes", help="Confirm: this cannot be undone."),
+) -> None:
+    """Permanently delete a business and every row it owns (US-21, TC-21.1)."""
+    from prepwise.datarights import delete_business as delete
+
+    if not yes:
+        typer.echo(f"This permanently deletes {code} and all its data. Re-run with --yes.")
+        raise typer.Exit(code=1)
+    with _connect() as conn:
+        try:
+            delete(conn, code)
+        except LookupError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(code=1) from None
+    typer.echo(f"deleted {code}: no rows remain in any business table")
+
+
+@app.command("synthetic-setup")
+def synthetic_setup() -> None:
+    """Create the SYNTHETIC businesses, items and pre-registered calendars (D1)."""
+    from prepwise import synthetic
+
+    worlds = synthetic.load_worlds()
+    with _connect() as conn:
+        tokens = synthetic.setup(conn, worlds)
+    for world in worlds:
+        names = ", ".join(i.name for i in world.items)
+        typer.echo(f"{world.spec.code} ({world.spec.note}): {names}")
+    for code, token in tokens.items():
+        _print_link(token, f"created {code} (SYNTHETIC)")
+    if not tokens:
+        typer.echo("already set up: nothing created")
+
+
+@app.command("synthetic-replay")
+def synthetic_replay(
+    until: str = typer.Option(..., help="Last simulated day to play (YYYY-MM-DD)."),
+) -> None:
+    """Play the SYNTHETIC owners and the nightly pipeline day by day up to --until."""
+    import logging
+
+    from prepwise import synthetic
+
+    logging.basicConfig(level="WARNING", format="%(levelname)s %(name)s: %(message)s")
+    worlds = synthetic.load_worlds()
+    with _connect() as conn:
+        summary = synthetic.replay(conn, worlds, dt.date.fromisoformat(until))
+    typer.echo(
+        f"SYNTHETIC replay: {summary.days} day(s) played, failed runs: {summary.runs_failed}"
+    )
+    for code, days in summary.owner_days.items():
+        followed = sum(d.followed for d in days)
+        typer.echo(f"  {code}: {len(days)} item-days logged, {followed} followed the list")
+    if summary.runs_failed:
+        raise typer.Exit(code=1)
+
+
+@app.command("synthetic-precision")
+def synthetic_precision() -> None:
+    """Pre-registration precision note: what effect the SYNTHETIC switchback can detect."""
+    from prepwise import synthetic
+
+    note = synthetic.minimum_detectable_effect(synthetic.load_worlds())
+    for key, value in note.items():
+        typer.echo(f"{key}: {value:,.1f}")
 
 
 if __name__ == "__main__":  # pragma: no cover

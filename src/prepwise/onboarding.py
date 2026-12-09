@@ -44,11 +44,14 @@ class BusinessIn(BaseModel):
     open_time: dt.time
     close_time: dt.time
     is_demo: bool = False
+    is_synthetic: bool = False  # simulated owner (D1); never served by the real nightly run
 
     @model_validator(mode="after")
     def _hours(self) -> BusinessIn:
         if self.open_time >= self.close_time:
             raise ValueError("closing time must be after opening time")
+        if self.is_demo and self.is_synthetic:
+            raise ValueError("a business can't be both demo and synthetic")
         return self
 
 
@@ -119,8 +122,8 @@ def create_business(conn: psycopg.Connection, business: BusinessIn) -> tuple[uui
     with conn.transaction():
         row = conn.execute(
             """insert into businesses (code, type, city, timezone, open_time, close_time,
-                                       owner_link_token_hash, status, is_demo)
-               values (%s, %s, %s, %s, %s, %s, %s, 'onboarding', %s)
+                                       owner_link_token_hash, status, is_demo, is_synthetic)
+               values (%s, %s, %s, %s, %s, %s, %s, 'onboarding', %s, %s)
                returning id""",
             (
                 business.code,
@@ -131,6 +134,7 @@ def create_business(conn: psycopg.Connection, business: BusinessIn) -> tuple[uui
                 business.close_time,
                 hash_token(token),
                 business.is_demo,
+                business.is_synthetic,
             ),
         ).fetchone()
     if row is None:  # pragma: no cover - insert ... returning always yields a row
