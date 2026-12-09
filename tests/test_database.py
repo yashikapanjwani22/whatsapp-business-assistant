@@ -329,3 +329,10 @@ def test_load_migrations_rejects_bad_names(tmp_path: Path) -> None:
     (tmp_path / "001_short.sql").write_text("select 1", encoding="utf-8")
     with pytest.raises(db.MigrationError, match="bad migration file name"):
         db.load_migrations(tmp_path)
+
+
+def test_checksum_ignores_line_endings() -> None:
+    lf = db.Migration("0001", "0001_x.sql", "create table t (id int);\nselect 1;\n")
+    crlf = db.Migration("0001", "0001_x.sql", "create table t (id int);\r\nselect 1;\r\n")
+    assert lf.checksum == crlf.checksum
+    assert lf.checksum != db.Migration("0001", "0001_x.sql", "select 2;\n").checksum

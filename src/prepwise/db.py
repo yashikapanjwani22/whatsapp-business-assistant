@@ -34,7 +34,9 @@ class Migration:
 
     @property
     def checksum(self) -> str:
-        return hashlib.sha256(self.sql.encode("utf-8")).hexdigest()
+        # Line endings are normalised so a CRLF checkout (Windows) matches the LF original.
+        normalised = self.sql.replace("\r\n", "\n").replace("\r", "\n")
+        return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
 
 
 class MigrationError(RuntimeError):
