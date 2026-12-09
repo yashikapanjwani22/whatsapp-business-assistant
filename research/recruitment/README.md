@@ -1,5 +1,7 @@
 # Recruitment kit
 
+> **On hold:** no recruitment is planned for now ([D1](../../docs/decision-log.md)). This kit is kept so a real pilot can start later.
+
 **Goal:** contact 25–30 businesses → interview 5–8 → pilot 2–3.
 **Who:** owner or manager of a single outlet that makes **5–30 perishable items a day**: bakery, sweet shop, café, cloud kitchen, tiffin service, home baker with steady daily orders.
 **Who not (bad fit):** chains with central kitchens; shops that only resell packaged goods; made-to-order only (no prep decision); fewer than 4 items.

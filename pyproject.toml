@@ -14,6 +14,12 @@ dependencies = [
     "pydantic-settings>=2.4",
     "typer>=0.12",
     "tzdata>=2024.1",  # IANA zones on Windows, where the OS has none
+    "pandas>=2.2",
+    "numpy>=2.0",
+    "duckdb>=1.1",
+    "statsforecast>=2.0",
+    "lightgbm>=4.5",
+    "holidays>=0.60",
 ]
 
 [project.optional-dependencies]
@@ -22,6 +28,12 @@ dev = [
     "pytest>=8",
     "pytest-cov>=5",
     "pre-commit>=4",
+]
+notebooks = [
+    "jupytext>=1.16",
+    "nbconvert>=7.16",
+    "ipykernel>=6.29",
+    "matplotlib>=3.9",
 ]
 
 [project.scripts]
@@ -48,14 +60,22 @@ select = [
     "PTH",     # pathlib
     "RUF",
 ]
-ignore = ["ANN401"]
+ignore = ["ANN401", "RUF001", "RUF002", "RUF003"]  # ₹, ×, − and – are intentional in docs
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "ANN"]
+"notebooks/**" = ["B018", "E501", "ANN"]  # notebook cells end with a displayed value
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --strict-markers --cov=prepwise --cov-report=term-missing"
+filterwarnings = [
+    # pandas Timestamp arithmetic under NumPy 2.x; not from our code
+    "ignore:The 'generic' unit for NumPy timedelta:DeprecationWarning",
+]
 markers = [
     "integration: needs a real Postgres (DATABASE_URL); skipped otherwise",
 ]

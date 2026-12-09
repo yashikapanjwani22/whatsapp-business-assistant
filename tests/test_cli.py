@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from typer.testing import CliRunner
 
@@ -24,3 +26,26 @@ def test_check_config_never_prints_secrets(monkeypatch: pytest.MonkeyPatch) -> N
     assert result.exit_code == 0
     assert "database: configured" in result.stdout
     assert "hunter2" not in result.stdout
+
+
+def test_backtest_command_writes_aggregates(bakery_csv: Path, tmp_path: Path) -> None:
+    out = tmp_path / "bt"
+    result = runner.invoke(
+        app,
+        [
+            "backtest",
+            "--csv",
+            str(bakery_csv),
+            "--out",
+            str(out),
+            "--test-days",
+            "14",
+            "--warmup-days",
+            "14",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "BACKTEST (public data)" in result.stdout
+    assert "chosen:" in result.stdout
+    assert (out / "summary.csv").is_file()
+    assert (out / "per_item.csv").is_file()

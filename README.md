@@ -2,18 +2,21 @@
 
 **Tells a bakery, café, sweet shop or cloud kitchen how much of each item to prepare tomorrow, so it wastes less and sells out less.**
 
-> **Status (Dec 2026): Stage 1 of 12, setup and desk research.** No pilot business yet. No results yet. Every number below will be labelled **REAL PILOT**, **BACKTEST (public data)** or **SYNTHETIC**. Live demo link: *coming in Stage 7.*
+> **Status (Dec 2026): Stages 1–3 done; Stage 2 backtest complete.** Next: Stage 4, requirements.
+> **Honesty note:** this project has **no real pilot businesses** ([decision D1](docs/decision-log.md)). Discovery uses public secondary evidence, the personas are labelled proto-personas, and the experiment will be a **SYNTHETIC** switchback on a public dataset. Every number is labelled **BACKTEST (public data)** or **SYNTHETIC**. Live demo link: *coming in Stage 7.*
 
 ---
 
 ## 1. Headline results
-*Empty until there is data. The pilot fills this table; until then it holds backtest numbers labelled BACKTEST (public data).*
+*Empty until there is data. It will hold BACKTEST (public data) and SYNTHETIC switchback numbers, each labelled. There are no real pilot numbers ([D1](docs/decision-log.md)).*
 
-| Metric | Baseline | With Prepwise | Change (90% CI) | Source |
+| Metric | Gut-feel proxy | With Prepwise (AutoETS + newsvendor) | Change (90% CI) | Source |
 |---|---|---|---|---|
-| ₹ lost per item-day | — | — | — | — |
-| Sold-out rate | — | — | — | — |
-| Logging compliance | — | — | — | — |
+| ₹ lost per item-day | 440 | 295 | −32.9% (₹ −169 to −120) | **BACKTEST (public data)**, [results](docs/backtest-results.md) |
+| Waste, % of demand units | 27.7% | 18.2% | −9.5 pts | BACKTEST (public data) |
+| Forecast error (WAPE) | 36.5% | 25.5% | −11 pts | BACKTEST (public data) |
+
+*One French bakery, 30 items, 182-day test window; costs assumed; the "gut feel" is a mechanical proxy (last week + 15%), so real-owner gains would be smaller. SYNTHETIC switchback results will be added in Stage 9.*
 
 ## 2. Problem and who it's for
 Small food businesses decide tomorrow's quantities by gut feel. Over-prep becomes waste, because perishables can't be sold the next day. Under-prep means sold-out items and lost sales. India's food-service market is about ₹5.7 lakh crore (FY24) and 56% of it is unorganised ([research/market-sizing.md](research/market-sizing.md)). Reliable public figures on food-service waste in India don't exist, so the pilot measures it directly.
@@ -40,6 +43,11 @@ flowchart LR
 |---|---|
 | Progress log | [docs/progress-log.md](docs/progress-log.md) |
 | Hypotheses and verdicts | [docs/hypotheses.md](docs/hypotheses.md) |
+| Decision log | [docs/decision-log.md](docs/decision-log.md) |
+| Discovery synthesis (secondary) | [research/synthesis.md](research/synthesis.md) |
+| Proto-personas | [research/personas.md](research/personas.md) |
+| Secondary evidence log | [research/secondary-evidence.md](research/secondary-evidence.md) |
+| Backtest results (BACKTEST, public data) | [docs/backtest-results.md](docs/backtest-results.md) · [notebook](notebooks/01_backtest.ipynb) |
 | Market sizing | [research/market-sizing.md](research/market-sizing.md) |
 | Competitors | [research/competitors.md](research/competitors.md) |
 | Sources | [research/sources.csv](research/sources.csv) |
@@ -61,7 +69,7 @@ flowchart LR
 
 ## 7. Repository layout
 ```
-src/prepwise/        Python package (config, CLI; pipeline modules added stage by stage)
+src/prepwise/        Python package: costs (₹ metric), newsvendor, demand (censoring), models, backtest, CLI
 tests/               pytest suite (coverage gate 80%)
 research/            desk research, sources, recruitment kit, interview guide, interview notes
 docs/                progress log, hypotheses; later PRD, BA artifacts, metrics, experiment design
@@ -103,8 +111,9 @@ prepwise check-config
 
 ## 11. Privacy and honesty
 - **Real vs backtest vs synthetic:** every file and chart says which it is. Synthetic data never enters pilot metrics.
-- **Research:** every market number is cited in [research/sources.csv](research/sources.csv) or marked as an assumption. Interviews are real, and the repo holds no names, phone numbers or business names (businesses appear as "P1 – bakery, Pune").
-- **Consent and deletion:** see [research/recruitment/consent-note.md](research/recruitment/consent-note.md).
+- **Research:** every market number is cited in [research/sources.csv](research/sources.csv) or marked as an assumption. **No interviews were run.** Discovery is secondary research, and the personas are labelled assumption-based proto-personas.
+- **No real users:** there is no live pilot. Owner behaviour (logging, following the list, paying) is **untested**; the simulation treats it as stated inputs, not findings.
+- **If a real pilot starts later:** the recruitment kit and [consent note](research/recruitment/consent-note.md) are ready.
 
 ## 12. Limitations and next
 *End of project.*

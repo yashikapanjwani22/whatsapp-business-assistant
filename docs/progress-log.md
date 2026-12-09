@@ -26,3 +26,54 @@
 
 **Waiting on the user:** start recruitment (checklist given in chat); download the Stage 2 dataset.
 **Next:** Stage 2, the public-data backtest.
+
+## 2026-12-09 · Decision D1 + Stage 3: discovery synthesis (secondary)
+**Done**
+- [Decision D1](decision-log.md): the project owner can't recruit or interview businesses. Chosen path: secondary discovery, labelled proto-personas, SYNTHETIC switchback (Section 8 fallback). Inventing interviews was rejected.
+- [Secondary evidence log](../research/secondary-evidence.md) E01–E13; 10 new sources (S29–S38), 38 in total.
+- [synthesis.md](../research/synthesis.md): 6 themes, 3 JTBD, inferred as-is process, quantified pains, open assumptions. Verdict **ADJUST**: target bakeries and cafés with ≤1-day-shelf-life items; sweet shops secondary; made-to-order home bakers out.
+- [personas.md](../research/personas.md): 3 proto-personas + 1 bad-fit, all labelled as assumption-based.
+- [hypotheses.md](hypotheses.md): H1 partly supported (thin, secondary); H2, H4, H5 marked untestable; README honesty sections updated.
+
+**Key numbers:** ~75% of 63 Mumbai restaurant owners prepare 10–20% extra food (S29). Milk sweets shelf life ~2–3 days (S32).
+
+**Corrections:** S28 (Mendeley 7s3ys9ntnz) is a Stuttgart *restaurant* dataset with 7 items, not a bakery one. It remains the fallback backtest dataset.
+
+**Insight that shapes the product:** owners already add a flat buffer (T1). Prepwise's newsvendor quantity is "the right buffer per item", which is a clearer pitch than "forecasting".
+
+**Waiting on the user:** Stage 2 dataset (Kaggle French bakery: licence check + download, or OK for me to download the Mendeley fallback).
+**Next:** Stage 2 backtest, then Stage 4 requirements (built on the proto-personas, labelled).
+
+## 2026-12-09 · Stage 2 prep: datasets acquired
+**Done**
+- Licences checked on the Kaggle pages:
+  - **French bakery daily sales** (S27): "Data files © Original Authors", *not* open. An earlier note said CC0; that was wrong and is corrected. Decision: use it for a **private backtest only**. The raw file stays git-ignored and only aggregate results are published.
+  - **Bread Basket, Edinburgh** (S39): **CC0**. Used for the public demo business and as a second backtest.
+- Both downloaded through the browser pane by the project owner's Kaggle account into `data/raw/french_bakery/` and `data/raw/bread_basket/` (git-ignored).
+- First profile:
+  - French: 600 open days (Jan 2021 to Sep 2022), 149 items, 33 sold on ≥80% of days, which matches the "5–30 daily perishables" persona. Sales run 07:01–20:01. 1,295 rows have negative quantity (returns or corrections; needs a data-quality rule).
+  - Edinburgh: 20,507 rows, 94 items, 159 trading days. The dates parse inconsistently (day/month order), to fix in staging.
+- `pandas` added as a dependency.
+
+**Next:** Stage 2 backtest: staging SQL in DuckDB, daily item demand, censoring from the intraday curve, baselines, ETS, LightGBM, newsvendor, ₹ evaluation.
+
+## 2026-12-09 · Stage 2: public-data backtest (BACKTEST)
+**Done**
+- Modules: `costs` (₹ lost metric, critical ratio; the only home of these rules), `newsvendor` (batch rounding, display minimum), `demand` (intraday profile and censored-demand estimate, capped at 3×), `models` (baselines, gut-feel proxy, error quantiles, AutoETS via statsforecast, LightGBM global point + quantile), `backtest` (DuckDB staging/core SQL, rolling-origin run, bootstrap CIs, model choice), CLI `prepwise backtest`.
+- [notebooks/01_backtest.py](../notebooks/01_backtest.py) (jupytext) + executed `.ipynb`; charts in `docs/img/`; [backtest-results.md](backtest-results.md).
+- Tests: 39 passing, 99% coverage (fixture CSV in the dataset's format; leakage checks on features and baselines).
+
+**Key numbers (BACKTEST, public data; 30 items, 5,370 item-days per method)**
+- ₹ lost per item-day: gut-feel proxy 440 → AutoETS 295 (**−32.9%**, 90% CI ₹ −169 to −120). AutoETS is better on 30/30 items.
+- vs same weekday last week: AutoETS −29.7% (CI ₹ −148 to −102). **H3 kill signal not triggered.**
+- Waste units 27.7% → 18.2% of demand; WAPE 36.5% → 25.5%.
+- AutoETS wins under every cost/buffer scenario tested (gain 32–59%).
+- Intraday curve: 35% of units sold by 10:00, 72% by 12:00, 88% by 14:00.
+
+**Decisions**
+- v1 model = AutoETS + per-item error quantile; same-weekday-last-week as the cold-start rule; LightGBM kept as a candidate.
+- LightGBM's native API is used (avoids a scikit-learn dependency).
+- The gut-feel proxy is mechanical and probably worse than a real owner, so the gains are an upper bound. This is stated wherever the numbers appear.
+
+**Notes:** AutoETS rolling CV takes ~90 s for 30 items × 238 days locally. The nightly pipeline fits once per item per night, so it won't hit this. The full notebook runs in ~3.5 min.
+**Next:** Stage 4, requirements (stakeholder map, process maps, BRD, FRD, user stories + Jira CSV, PRD, RICE, metrics, wireframes, RACI, gap analysis), built on the proto-personas and labelled.
