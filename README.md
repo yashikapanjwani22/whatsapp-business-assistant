@@ -2,8 +2,9 @@
 
 **Tells a bakery, café, sweet shop or cloud kitchen how much of each item to prepare tomorrow, so it wastes less and sells out less.**
 
-> **Status (Dec 2026): Stages 1–3 done; Stage 2 backtest complete.** Next: Stage 4, requirements.
-> **Honesty note:** this project has **no real pilot businesses** ([decision D1](docs/decision-log.md)). Discovery uses public secondary evidence, the personas are labelled proto-personas, and the experiment will be a **SYNTHETIC** switchback on a public dataset. Every number is labelled **BACKTEST (public data)** or **SYNTHETIC**. Live demo link: *coming in Stage 7.*
+> **Status (Dec 2026): Stages 1–7 done; Stage 8 (UAT and the SYNTHETIC baseline) nearly done.** Built and running: research, public-data backtest, requirements and BA documents, database, nightly pipeline, owner and admin views. Next: Stage 9, the SYNTHETIC switchback replay. Details in the [progress log](docs/progress-log.md).
+> **Honesty note:** this project has **no real pilot businesses** ([decision D1](docs/decision-log.md)). Discovery uses public secondary evidence, the personas are labelled proto-personas, and the experiment is a **SYNTHETIC** switchback on a public dataset. Every number is labelled **BACKTEST (public data)** or **SYNTHETIC**.
+> **Live demo:** [prepwise.streamlit.app](https://prepwise.streamlit.app) · [owner view (DEMO bakery)](https://prepwise.streamlit.app/?demo=1) · [admin view (DEMO only)](https://prepwise.streamlit.app/?page=admin&demo=1). The app sleeps when unused; the first visit can take about a minute to wake it.
 
 ---
 
@@ -36,7 +37,11 @@ flowchart LR
 ```
 
 ## 4. Screenshots
-*Stage 7+: owner prep list, weekly report, Power BI pages, process maps.*
+The owner and admin views are live at the demo links above. Backtest charts (BACKTEST, public data):
+
+![₹ lost per item-day by method](docs/img/backtest_money_lost_by_method.png)
+
+*More screenshots (owner prep list, weekly report, Power BI pages) come with the case study in Stage 12.*
 
 ## 5. Documents
 | Area | Link |
@@ -53,7 +58,14 @@ flowchart LR
 | Sources | [research/sources.csv](research/sources.csv) |
 | Interview guide | [research/interview-guide.md](research/interview-guide.md) |
 | Recruitment kit | [research/recruitment/](research/recruitment/README.md) |
-| Case study, executive summary, PRD, BRD, experiment design, metrics, iteration log | *later stages* |
+| PRD · prioritisation (RICE) · metrics · wireframes | [PRD](docs/PRD.md) · [prioritisation](docs/prioritization.md) · [metrics](docs/metrics.md) · [wireframes](docs/wireframes.md) |
+| BA documents | [BRD](docs/ba/BRD.md) · [FRD](docs/ba/FRD.md) · [user stories](docs/ba/user-stories.md) · [process as-is](docs/ba/process-as-is.md) / [to-be](docs/ba/process-to-be.md) · [stakeholders](docs/ba/stakeholder-map.md) · [RACI](docs/ba/RACI.md) · [gap analysis](docs/ba/gap-analysis.md) · [Jira import](docs/ba/jira-setup.md) |
+| UAT plan and results | [docs/ba/UAT-plan.md](docs/ba/UAT-plan.md) |
+| Experiment design (pre-registered, SYNTHETIC) | [docs/experiment-design.md](docs/experiment-design.md) |
+| Iteration log | [docs/iteration-log.md](docs/iteration-log.md) |
+| Owner SOP (English / Hindi) · onboarding runbook | [SOP](docs/sop-owner.md) · [runbook](docs/runbook-onboarding.md) |
+| Setup and deployment | [docs/setup.md](docs/setup.md) |
+| Case study, executive summary | *Stage 12* |
 
 ## 6. Stack (all free tier, ₹0)
 | Need | Tool | Why |
@@ -69,19 +81,26 @@ flowchart LR
 
 ## 7. Repository layout
 ```
-src/prepwise/        Python package: costs (₹ metric), newsvendor, demand (censoring), models, backtest, CLI
+src/prepwise/        Python package: costs (₹ metric), newsvendor, demand (censoring), models, backtest,
+                     nightly pipeline, onboarding, Streamlit views (ui/), weekly report, synthetic replay, CLI
+streamlit_app.py     entry point for Streamlit Community Cloud
 tests/               pytest suite (coverage gate 80%)
 research/            desk research, sources, recruitment kit, interview guide, interview notes
-docs/                progress log, hypotheses; later PRD, BA artifacts, metrics, experiment design
-supabase/migrations/ SQL migrations (Stage 5)
+docs/                progress log, decisions, PRD, metrics, experiment design, SOP; docs/ba: BA documents
+supabase/migrations/ SQL migrations: schema, row-level security, views
 notebooks/           backtest and experiment notebooks (Stages 2, 10)
 dashboards/          Power BI and Excel kits (Stage 9)
-app/                 Streamlit owner and admin views (Stage 7)
 data/                local-only data (git-ignored)
 ```
 
 ## 8. Design choices
-*Filled in as the decisions are made: censored demand, a ₹ metric over accuracy, newsvendor quantities, a switchback test, the concierge MVP, Sheets over a custom UI, product analytics in SQL.*
+Each is explained in the [decision log](docs/decision-log.md) and the [PRD](docs/PRD.md).
+- **Censored demand:** when an item sells out, sales understate demand; the sell-out time is used to estimate what would have sold.
+- **₹ over accuracy:** models are judged on ₹ lost (waste plus missed sales), not forecast error alone.
+- **Newsvendor quantities:** the prep quantity balances the cost of leftovers against the cost of selling out, per item.
+- **Google Sheets as the input:** owners already know it, so there is no app to install.
+- **Switchback test:** days alternate between Prepwise and the owner's usual numbers, so one business can be its own control.
+- **Privacy in the database:** owners see only their own rows through row-level security; owners are referred to by code only.
 
 ## 9. Run it locally
 Prerequisites: Python 3.12+, Git.
@@ -107,7 +126,7 @@ prepwise check-config
 ```
 
 ## 10. Deploy
-*Stage 5: Supabase, Google service account + Sheet template, Streamlit Community Cloud, GitHub Actions secrets, Brevo sender.*
+Supabase, a Google service account, Brevo, Streamlit Community Cloud and GitHub Actions secrets, step by step: [docs/setup.md](docs/setup.md).
 
 ## 11. Privacy and honesty
 - **Real vs backtest vs synthetic:** every file and chart says which it is. Synthetic data never enters pilot metrics.
