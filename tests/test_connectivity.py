@@ -165,9 +165,72 @@ def test_check_config_live_fails_with_exit_code(
         raise ServiceCheckError("database connection failed (OperationalError)")
 
     monkeypatch.setattr(connectivity, "check_database", broken)
+    monkeypatch.setattr(connectivity, "check_brevo", lambda s, e, t: "brevo fine")
     result = CliRunner().invoke(app, ["check-config", "--live"])
 
     assert result.exit_code == 1
     assert "database: FAILED (database connection failed (OperationalError))" in result.stdout
-    assert "brevo_email: OK (key present; checked in Stage 6)" in result.stdout
+    assert "brevo_email: OK (brevo fine)" in result.stdout
     assert "xkeysib-secret" not in result.stdout
+
+
+class FakeBrevoResponse:
+    def __init__(self, status: int, senders: list[dict[str, Any]] | None = None) -> None:
+        self.status_code = status
+        self._senders = senders or []
+
+    def json(self) -> dict[str, Any]:
+        return {"senders": self._senders}
+
+
+@pytest.mark.parametrize(
+    ("status", "senders", "email", "expected"),
+    [
+        (200, [{"email": "Me@x.com", "active": True}], "me@x.com", "key OK, sender verified"),
+        (200, [], None, "key OK; PREPWISE_BREVO_SENDER_EMAIL not set (0 senders)"),
+    ],
+)
+def test_check_brevo_ok(
+    monkeypatch: pytest.MonkeyPatch,
+    status: int,
+    senders: list[dict[str, Any]],
+    email: str | None,
+    expected: str,
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def fake_get(url: str, headers: dict[str, str], timeout: float) -> FakeBrevoResponse:
+        seen.update(url=url, key=headers["api-key"], timeout=timeout)
+        return FakeBrevoResponse(status, senders)
+
+    monkeypatch.setattr("requests.get", fake_get)
+    assert connectivity.check_brevo(SecretStr("xkeysib-1"), email, 4.0) == expected
+    assert seen == {"url": "https://api.brevo.com/v3/senders", "key": "xkeysib-1", "timeout": 4.0}
+
+
+@pytest.mark.parametrize(
+    ("status", "senders", "message"),
+    [
+        (401, [], "HTTP 401"),
+        (200, [{"email": "other@x.com", "active": True}], "not a Brevo sender"),
+        (200, [{"email": "me@x.com", "active": False}], "not verified yet"),
+    ],
+)
+def test_check_brevo_failures(
+    monkeypatch: pytest.MonkeyPatch, status: int, senders: list[dict[str, Any]], message: str
+) -> None:
+    monkeypatch.setattr("requests.get", lambda *a, **k: FakeBrevoResponse(status, senders))
+    with pytest.raises(ServiceCheckError, match=message) as err:
+        connectivity.check_brevo(SecretStr("xkeysib-secret"), "me@x.com", 1.0)
+    assert "xkeysib-secret" not in str(err.value)
+
+
+def test_check_brevo_network_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    import requests
+
+    def boom(*args: object, **kwargs: object) -> None:
+        raise requests.ConnectionError("dns failure for secret-host")
+
+    monkeypatch.setattr("requests.get", boom)
+    with pytest.raises(ServiceCheckError, match=r"unreachable \(ConnectionError\)"):
+        connectivity.check_brevo(SecretStr("k"), None, 1.0)

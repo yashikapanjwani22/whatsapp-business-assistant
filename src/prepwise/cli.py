@@ -62,7 +62,11 @@ def check_config(
         settings.google_service_account_json,
         lambda s: connectivity.check_google(s, timeout),
     )
-    report("brevo_email", settings.brevo_api_key, lambda _: "key present; checked in Stage 6")
+    report(
+        "brevo_email",
+        settings.brevo_api_key,
+        lambda s: connectivity.check_brevo(s, settings.brevo_sender_email, timeout),
+    )
     if failed:
         raise typer.Exit(code=1)
 

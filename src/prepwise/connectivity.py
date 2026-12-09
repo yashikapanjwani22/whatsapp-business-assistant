@@ -74,3 +74,37 @@ def check_database(url: SecretStr, timeout_s: float) -> str:
         raise ServiceCheckError(f"database connection failed ({type(exc).__name__})") from None
     version = str(row[0]) if row else "unknown"
     return version.split()[0]
+
+
+BREVO_API = "https://api.brevo.com/v3"
+
+
+def check_brevo(api_key: SecretStr, sender_email: str | None, timeout_s: float) -> str:
+    """List senders (no email is sent); confirm the configured sender is active."""
+    import requests
+
+    try:
+        response = requests.get(
+            f"{BREVO_API}/senders",
+            headers={"api-key": api_key.get_secret_value(), "accept": "application/json"},
+            timeout=timeout_s,
+        )
+    except requests.RequestException as exc:
+        raise ServiceCheckError(f"Brevo unreachable ({type(exc).__name__})") from None
+    if response.status_code != 200:
+        # Brevo's error body is a code and a short message (e.g. "Key not found"); no key in it.
+        try:
+            reason = str(response.json().get("message", ""))[:80]
+        except ValueError:
+            reason = ""
+        detail = f": {reason}" if reason else ""
+        raise ServiceCheckError(f"Brevo rejected the key (HTTP {response.status_code}{detail})")
+    senders = response.json().get("senders", [])
+    if sender_email is None:
+        return f"key OK; PREPWISE_BREVO_SENDER_EMAIL not set ({len(senders)} senders)"
+    match = [s for s in senders if str(s.get("email", "")).lower() == sender_email.lower()]
+    if not match:
+        raise ServiceCheckError("key OK, but the sender email is not a Brevo sender")
+    if not match[0].get("active", False):
+        raise ServiceCheckError("key OK, but the sender is not verified yet")
+    return "key OK, sender verified"
