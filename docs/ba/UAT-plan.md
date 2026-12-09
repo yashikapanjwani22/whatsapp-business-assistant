@@ -101,7 +101,7 @@ Prio = MoSCoW. A = automated test file (`tests/…`). M = manual step.
 | 3.2 / 8.1 | Pass | Owner link shows only UAT-bakery, Thu 10 Dec, the "use Prepwise numbers" banner, 7 items each with a quantity and a reason |
 | 4.2 | Pass | In the Sheet, row 157's Left cell (14 > Made 10) is red |
 | 5.2 | Pass | Typing 23:30 in Sold out → "Time between 08:00 and 20:00, e.g. 14:10"; the cell stays empty |
-| 8.2 | **Fail** | List visible after **5.4–6.0 s on a fast connection** with cached assets; a first visit downloads 3.1 MB of Streamlit files (minutes on Slow 3G). Cause: ~16 database round trips per page load from Streamlit Cloud (US) to Supabase (Mumbai), ≈ 230 ms each; the same page takes 0.54 s from India. Bug raised |
+| 8.2 | **Fail → fixed (fast connection); Slow 3G not met** | Before: list visible after 5.4–6.0 s on a fast connection, from ~16 database round trips per load (Streamlit Cloud in the US, Supabase in Mumbai, ≈ 230 ms each). Fix (0e4679e): queries batched with psycopg pipeline mode (≈ 3 round trips; 537 → 164 ms from India), and the page-view event saved after drawing. **After: 2.5 s** (3 loads: 2,514 / 2,495 / 2,544 ms), with the app awake; of that, 1.6 s is Streamlit itself (the landing page, no database). On Slow 3G a first visit downloads 3.1 MB of Streamlit files, so < 3 s is not reachable with Streamlit; the requirement is restated as "repeat visit, app awake" and Slow 3G stays a known limit |
 | 8.3 | Pass (layout) | Print view: list only, numbers 28 px, 859 px tall at 598 px wide, so it fits one A4 page with print CSS. A headless PDF print came out blank (Streamlit draws over a websocket), so there is no PDF evidence |
 | 11.1 | Pass | Override Black forest cake 1kg → 5 (reasons weather, then order); the Sheet's Made for 10 Dec changed 2 → 5 at once; the list shows "you changed: 5 (was 2)" |
 | 11.2 | Pass | Save with no reason → "Pick a reason (one tap)"; override count unchanged (2) |
@@ -114,6 +114,7 @@ Prio = MoSCoW. A = automated test file (`tests/…`). M = manual step.
 | 18.2 | Pass | Product owner signed in; I checked UAT-bakery: compliance 100% (21/21 open days), follow rate (— until a treatment day is logged), last run, data-quality issues (1), CR per item. The WAPE % column is in the items table; it stays empty until a forecast day is logged |
 | 16.3 | Pass (automated) | The compliance tile is shown; the live data has no missing day to display, so the missing-day case rests on test_pipeline_units / test_views_db |
 | 24.1 | Pass | Note "UAT check-in: owner view and Sheet checked." saved and listed under 09 Dec, with the 4-star rating |
+| Found | **Fail → fixed** | Pushes weren't reaching the live app: `requirements.txt` installed the package as a built copy (`.[app]`), so Cloud's "Updated app" kept running the first deploy's code. Rebooted to load 0e4679e; `requirements.txt` now uses `-e .[app]` so later pushes go live |
 | Found | **Fail → fixed** | The admin list labelled the demo "DEMO" but showed the 3 synthetic businesses with no label (honesty rule). Now labelled "· SYNTHETIC", with a caption on their ₹ table; unit test added |
 | 9.1, 6.2, 14.2 | Open | Need tonight's 22:30 run |
 

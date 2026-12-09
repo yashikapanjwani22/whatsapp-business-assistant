@@ -1,2 +1,4 @@
 # Streamlit Community Cloud installs this file: the package plus the web-app extra.
-.[app]
+# Editable (-e), so the app imports the code Cloud pulls on every push; a plain install
+# would keep running the copy built at the first deploy until a reboot (found in UAT).
+-e .[app]

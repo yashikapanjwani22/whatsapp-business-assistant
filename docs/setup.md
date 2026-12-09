@@ -44,6 +44,7 @@ Every service is on a free tier, and each has its own Prepwise project, separate
   PREPWISE_GOOGLE_SERVICE_ACCOUNT_JSON = '…'   # optional: lets an override update the Sheet at once
   ```
   Every value needs quotes (double; single around the Google JSON), or Streamlit ignores the whole file. After editing secrets, **Reboot app** (Manage app → ⋮): settings are read at startup.
+  `requirements.txt` installs the package **editable** (`-e .[app]`), so each push to main is live after Cloud's "Updated app". A plain `.[app]` kept running the first deploy's copy until a reboot (found in Stage 8 UAT).
   Then set `PREPWISE_APP_URL` in `.env` to the app's URL, so the owner links that `prepwise onboard` prints point at it.
 - **Admin user:** Supabase → Authentication → Users → Add user → the admin email and a password of your choice (auto-confirm). Turn off new sign-ups (Authentication → Sign In / Providers → "Allow new users to sign up" off), so nobody else can create a user.
 - **Demo business:** `prepwise demo-tick` creates `DEMO-bakery` and backfills 56 days on first use. The nightly workflow runs it before `prepwise run`.
