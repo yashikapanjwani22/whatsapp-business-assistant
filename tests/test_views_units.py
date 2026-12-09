@@ -215,3 +215,17 @@ def test_committed_demo_file_covers_the_cycle() -> None:
     daily = demo.load_daily()
     assert max(daily) < demo.CYCLE_DAYS and len(daily) >= 150
     assert all(set(day) == {i.source_name for i in demo.DEMO_ITEMS} for day in daily.values())
+
+
+def test_admin_labels_simulated_businesses() -> None:
+    import uuid
+
+    from prepwise.ui.admin_page import _tag
+    from prepwise.views.admin import BusinessRow
+
+    def row(demo: bool, synthetic: bool) -> BusinessRow:
+        return BusinessRow(uuid.uuid4(), "X", "pilot", demo, "c", "bakery", synthetic)
+
+    assert _tag(row(True, False)) == " · DEMO"
+    assert _tag(row(False, True)) == " · SYNTHETIC"
+    assert _tag(row(False, False)) == ""

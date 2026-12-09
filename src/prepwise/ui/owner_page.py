@@ -45,13 +45,6 @@ def render(token: str, demo: bool = False) -> None:
 
     printing = st.query_params.get("print") == "1"
     business, prep, week = data.business, data.prep, data.week
-    if "opened" not in st.session_state and not business.is_demo:
-        st.session_state["opened"] = True
-        _event(
-            token,
-            "prep_list_printed" if printing else "owner_view_opened",
-            {"target_date": prep.target.isoformat()},
-        )
 
     tomorrow = prep.target > owner.local_today(business)
     label = "Tomorrow / कल की तैयारी" if tomorrow else "Today / आज की तैयारी"
@@ -79,12 +72,19 @@ def render(token: str, demo: bool = False) -> None:
             )
     if printing:
         st.caption("Use your browser's menu → Print (or Share → Print) / प्रिंट करें")
-        return
-
-    if prep.state == "use_numbers":
-        _override_form(token, prep, business.is_demo, business.sheet_id)
-    _week_card(week)
-    _actions(token, business.is_demo)
+    else:
+        if prep.state == "use_numbers":
+            _override_form(token, prep, business.is_demo, business.sheet_id)
+        _week_card(week)
+        _actions(token, business.is_demo)
+    # Recorded after the page is drawn, so the owner never waits for it (TC-8.2).
+    if "opened" not in st.session_state and not business.is_demo:
+        st.session_state["opened"] = True
+        _event(
+            token,
+            "prep_list_printed" if printing else "owner_view_opened",
+            {"target_date": prep.target.isoformat()},
+        )
 
 
 def _demo_day() -> dt.date | None:

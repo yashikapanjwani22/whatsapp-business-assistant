@@ -195,6 +195,8 @@ def _load_items(conn: psycopg.Connection, business_uuid: object, path: Path) -> 
     items, errors = parse_items_csv(path)
     written = upsert_items(conn, business_uuid, items)  # type: ignore[arg-type]
     typer.echo(f"items: {written} saved, {len(errors)} rejected")
+    for item in items:  # TC-2.1: the owner sees how each item will be planned
+        typer.echo(f"  {item.name}: critical ratio {item.critical_ratio:.2f}")
     for e in errors:
         typer.echo(f"  line {e.line} ({e.name or '?'}): {e.message}")
 

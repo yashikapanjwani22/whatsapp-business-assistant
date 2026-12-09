@@ -74,7 +74,48 @@ Prio = MoSCoW. A = automated test file (`tests/…`). M = manual step.
 | 24.1 | Could | test_views_db | Add a check-in note in the admin view; it appears in the list | ☐ | ☐ |
 
 ## Results
-*Filled in during the UAT session: date, commit, CI run, and per TC pass/fail with evidence.*
+**Session 1 · 2026-12-09 · commit 3093227 (+ the TC-2.1 output fix below)**
+
+**A. Automated:** full suite passed locally with the test database, 92% coverage. Every TC marked A in the table has its test in that run.
+
+**M. Manual, run from the CLI against live Supabase, the test Sheet and Brevo**
+
+| TC | Result | Evidence |
+|---|---|---|
+| 1.1 | Pass | `onboard` created UAT-bakery: status onboarding; columns hold no name, phone or email |
+| 1.2 | Pass | closes 08:00 < opens 20:00 → "closing time must be after opening time"; nothing saved |
+| 2.1 | **Fail → fixed** | The critical ratio wasn't printed. Now `add-items`/`onboard` list it per item (Pav 0.60 … Rusk 0.75) |
+| 2.3 | Pass | CSV with 3 bad rows: 7 saved, 3 listed with line and reason |
+| 3.1 | Pass | `setup-sheet` on the test Sheet: "7 items, existing rows kept" |
+| 4.2 / 16.1 | Pass | The run lists `left_over_more_than_made row 157 … Bun maska (Left 14 > Made 10)` and rejects only that row |
+| 4.3 / 14.1 | Pass | First forced run: 154 rows; second forced run: 0 rows; exported counts unchanged |
+| 6.1 | Pass | Run for Thu 10 Dec (treatment): 7 rows written, whole trays (Pav 36 = 3 × 12), reasons ≤ 60 characters |
+| 12.1 | Pass | `weekly-report --week-end 2026-12-06`: PDF saved, email accepted by Brevo, Rs 7,917 lost (2% above usual) |
+| 15.1 | Pass | `plan-experiment` twice with seed 9001: identical output (same hash); 14 treatment / 14 control |
+| 20.1 / 20.2 | Pass | `export-business`: 4 CSVs (154 logs, 7 recommendations, 7 items, 0 overrides); no other business's rows |
+
+**Browser checks, run on the product owner's behalf (2026-12-09, 21:10–21:25 IST)**, in the desktop app's browser on the live app and the test Sheet. Each result is verified against the database where possible.
+
+| TC | Result | Evidence |
+|---|---|---|
+| 3.2 / 8.1 | Pass | Owner link shows only UAT-bakery, Thu 10 Dec, the "use Prepwise numbers" banner, 7 items each with a quantity and a reason |
+| 4.2 | Pass | In the Sheet, row 157's Left cell (14 > Made 10) is red |
+| 5.2 | Pass | Typing 23:30 in Sold out → "Time between 08:00 and 20:00, e.g. 14:10"; the cell stays empty |
+| 8.2 | **Fail** | List visible after **5.4–6.0 s on a fast connection** with cached assets; a first visit downloads 3.1 MB of Streamlit files (minutes on Slow 3G). Cause: ~16 database round trips per page load from Streamlit Cloud (US) to Supabase (Mumbai), ≈ 230 ms each; the same page takes 0.54 s from India. Bug raised |
+| 8.3 | Pass (layout) | Print view: list only, numbers 28 px, 859 px tall at 598 px wide, so it fits one A4 page with print CSS. A headless PDF print came out blank (Streamlit draws over a websocket), so there is no PDF evidence |
+| 11.1 | Pass | Override Black forest cake 1kg → 5 (reasons weather, then order); the Sheet's Made for 10 Dec changed 2 → 5 at once; the list shows "you changed: 5 (was 2)" |
+| 11.2 | Pass | Save with no reason → "Pick a reason (one tap)"; override count unchanged (2) |
+| 13.1 | Pass | "This week": waste ₹1,175 (usual ₹1,168), lost sales ₹506 (usual ₹1,068), 2 days logged |
+| 18.1 | Pass | `?page=admin` signed out: email and password fields only, no business data |
+| 19.1 | Pass | `owner_view_opened`, `prep_list_printed`, `override_entered`, `feedback_submitted` events stored |
+| 22.1 | Pass | 4 stars + comment stored with a timestamp |
+| 23.1 | Pass | `?demo=1` and `?page=admin&demo=1` both start with "DEMO DATA (public dataset)…" |
+| 4.1 | Open | Needs a person timing it on an Android phone |
+| 18.2 | Pass | Product owner signed in; I checked UAT-bakery: compliance 100% (21/21 open days), follow rate (— until a treatment day is logged), last run, data-quality issues (1), CR per item. The WAPE % column is in the items table; it stays empty until a forecast day is logged |
+| 16.3 | Pass (automated) | The compliance tile is shown; the live data has no missing day to display, so the missing-day case rests on test_pipeline_units / test_views_db |
+| 24.1 | Pass | Note "UAT check-in: owner view and Sheet checked." saved and listed under 09 Dec, with the 4-star rating |
+| Found | **Fail → fixed** | The admin list labelled the demo "DEMO" but showed the 3 synthetic businesses with no label (honesty rule). Now labelled "· SYNTHETIC", with a caption on their ₹ table; unit test added |
+| 9.1, 6.2, 14.2 | Open | Need tonight's 22:30 run |
 
 ## Sign-off
 | Role | Name | Date | Decision |

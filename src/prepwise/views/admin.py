@@ -26,10 +26,11 @@ class BusinessRow:
     is_demo: bool
     city: str
     type: str
+    is_synthetic: bool = False
 
 
 def businesses(conn: psycopg.Connection, demo_only: bool = False) -> list[BusinessRow]:
-    query = "select id, code, status::text, is_demo, city, type from businesses"
+    query = "select id, code, status::text, is_demo, city, type, is_synthetic from businesses"
     if demo_only:
         query += " where is_demo"
     rows = conn.execute(query + " order by is_demo, code").fetchall()

@@ -34,7 +34,7 @@ def render(demo: bool) -> None:
     if not rows:
         st.info("No businesses yet. Onboard one with `prepwise onboard` (see the runbook).")
         return
-    labels = {f"{b.code} · {b.status}{' · DEMO' if b.is_demo else ''}": b for b in rows}
+    labels = {f"{b.code} · {b.status}{_tag(b)}": b for b in rows}
     business = labels[st.sidebar.radio("Business", list(labels))]
     if not demo:
         st.sidebar.caption(f"Signed in as {st.session_state['admin']}")
@@ -95,6 +95,8 @@ def render(demo: bool) -> None:
         )
         if business.is_demo:
             st.caption("DEMO: simulated owner; not evidence. The SYNTHETIC analysis is Stage 9.")
+        elif business.is_synthetic:
+            st.caption("SYNTHETIC: simulated owner on public data (D7); not a real business.")
     else:
         st.caption("No logged days yet.")
 
@@ -243,3 +245,10 @@ def _status(business: admin.BusinessRow) -> None:
 
             if safe(save, "Couldn't change the status"):
                 st.rerun()
+
+
+def _tag(business: admin.BusinessRow) -> str:
+    """Label simulated businesses wherever they are listed (DEMO, SYNTHETIC: never real)."""
+    if business.is_demo:
+        return " · DEMO"
+    return " · SYNTHETIC" if business.is_synthetic else ""

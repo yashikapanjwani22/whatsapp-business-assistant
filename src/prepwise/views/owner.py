@@ -105,7 +105,13 @@ class FeedbackIn(BaseModel):
 
 
 def _as_owner[T](conn: psycopg.Connection, token: str, work: Callable[[], T]) -> T:
-    with conn.transaction():
+    """Run ``work`` as the owner view, in pipeline mode (TC-8.2).
+
+    The app server and the database are far apart (~230 ms a round trip), so statements
+    are queued and sent together: BEGIN, the role and token settings go out with the first
+    query whose result is read, and the resets go out with COMMIT.
+    """
+    with conn.pipeline(), conn.transaction():
         as_owner(conn, token)
         result = work()
         # Inside an outer transaction (tests, scripts) SET LOCAL would outlive this block.
@@ -134,19 +140,13 @@ def list_target(business: OwnerBusiness, now: dt.datetime | None = None) -> dt.d
     return target_date_for(now or dt.datetime.now(dt.UTC), business.timezone)
 
 
-def _prep_list(conn: psycopg.Connection, business: OwnerBusiness, target: dt.date) -> PrepList:
-    arm_row = conn.execute(
-        "select arm::text from experiment_assignments where date = %s", (target,)
-    ).fetchone()
-    holiday_row = conn.execute(
+def _prep_queries(conn: psycopg.Connection, target: dt.date) -> tuple[psycopg.Cursor, ...]:
+    """Queue the list's three queries; in pipeline mode they share one round trip."""
+    arm = conn.execute("select arm::text from experiment_assignments where date = %s", (target,))
+    holiday = conn.execute(
         "select holiday_name from calendar where date = %s and (is_holiday or festival_flag)",
         (target,),
-    ).fetchone()
-    holiday = holiday_row[0] if holiday_row else None
-    if business.status != "pilot" or arm_row is None:
-        return PrepList(target, "baseline", [], holiday)
-    if arm_row[0] == "control":
-        return PrepList(target, "prep_as_usual", [], holiday)
+    )
     rows = conn.execute(
         """select i.id, i.name, r.recommended_qty, r.reason_text, i.batch_size,
                   (select o.actual_prep_qty from overrides o
@@ -156,10 +156,27 @@ def _prep_list(conn: psycopg.Connection, business: OwnerBusiness, target: dt.dat
            where r.target_date = %s and i.active
            order by i.name""",
         (target,),
-    ).fetchall()
+    )
+    return arm, holiday, rows
+
+
+def _prep_result(
+    business: OwnerBusiness, target: dt.date, queued: tuple[psycopg.Cursor, ...]
+) -> PrepList:
+    arm_cur, holiday_cur, rows_cur = queued
+    arm_row, holiday_row, rows = arm_cur.fetchone(), holiday_cur.fetchone(), rows_cur.fetchall()
+    holiday = holiday_row[0] if holiday_row else None
+    if business.status != "pilot" or arm_row is None:
+        return PrepList(target, "baseline", [], holiday)
+    if arm_row[0] == "control":
+        return PrepList(target, "prep_as_usual", [], holiday)
     if not rows:
         return PrepList(target, "not_updated", [], holiday)
     return PrepList(target, "use_numbers", [ListLine(*r) for r in rows], holiday)
+
+
+def _prep_list(conn: psycopg.Connection, business: OwnerBusiness, target: dt.date) -> PrepList:
+    return _prep_result(business, target, _prep_queries(conn, target))
 
 
 def prep_list(
@@ -168,9 +185,9 @@ def prep_list(
     return _as_owner(conn, token, lambda: _prep_list(conn, business, target))
 
 
-def _week_money(conn: psycopg.Connection, today: dt.date) -> WeekMoney:
+def _week_query(conn: psycopg.Connection, today: dt.date) -> psycopg.Cursor:
     week_start = today - dt.timedelta(days=today.weekday())
-    row = conn.execute(
+    return conn.execute(
         """select count(distinct log_date) filter (where log_date >= %(ws)s),
                   coalesce(sum(waste_money) filter (where log_date >= %(ws)s), 0)::float8,
                   coalesce(sum(lost_sales_money) filter (where log_date >= %(ws)s), 0)::float8,
@@ -182,7 +199,12 @@ def _week_money(conn: psycopg.Connection, today: dt.date) -> WeekMoney:
                                                            and log_date < %(ws)s), 0)::float8
            from item_day_all where log_date < %(today)s""",
         {"ws": week_start, "today": today},
-    ).fetchone()
+    )
+
+
+def _week_result(today: dt.date, cur: psycopg.Cursor) -> WeekMoney:
+    week_start = today - dt.timedelta(days=today.weekday())
+    row = cur.fetchone()
     if row is None:  # pragma: no cover - an aggregate always returns one row
         raise RuntimeError("aggregate returned no row")
     days, waste, lost, base_days, base_waste, base_lost = row
@@ -197,6 +219,10 @@ def _week_money(conn: psycopg.Connection, today: dt.date) -> WeekMoney:
         base_waste / base_days * days,
         base_lost / base_days * days,
     )
+
+
+def _week_money(conn: psycopg.Connection, today: dt.date) -> WeekMoney:
+    return _week_result(today, _week_query(conn, today))
 
 
 def week_money(conn: psycopg.Connection, token: str, today: dt.date) -> WeekMoney:
@@ -237,19 +263,23 @@ def page(
         if business is None:
             return None
         target = list_target(business, now)
-        example = None
+        example_cur = None
         if business.is_demo:
             if demo_day is not None and demo_day < target:
                 target = demo_day
-            row = conn.execute(
+            example_cur = conn.execute(
                 """select max(date) from experiment_assignments
                    where arm = 'treatment' and date < %s""",
                 (list_target(business, now),),
-            ).fetchone()
-            example = row[0] if row else None
+            )
         today = local_today(business, now)
-        prep = _prep_list(conn, business, target)
-        return OwnerPage(business, prep, _week_money(conn, today), example)
+        # Everything below is queued and fetched in one round trip.
+        prep_cur = _prep_queries(conn, target)
+        week_cur = _week_query(conn, today)
+        example_row = example_cur.fetchone() if example_cur else None
+        prep = _prep_result(business, target, prep_cur)
+        week = _week_result(today, week_cur)
+        return OwnerPage(business, prep, week, example_row[0] if example_row else None)
 
     return _as_owner(conn, token, work)
 
