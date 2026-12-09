@@ -94,3 +94,25 @@
 
 **Manual steps for the project owner:** export the two `.drawio` files to PNG (`docs/ba/img/`); optionally import the Jira CSV and take a screenshot of the backlog; optionally build the 3 wireframes in Figma.
 **Next:** Stage 5, accounts and infrastructure (Supabase, Google service account, Brevo, Streamlit Cloud, GitHub secrets). This needs the project owner to create the accounts.
+
+## 2026-12-09 · Stage 5: accounts and infrastructure (part 1)
+**Done**
+- Supabase project `prepwise` (Mumbai, Free, RLS on new tables) and Google Cloud project `prepwise-517210` (Sheets + Drive APIs, no billing). Both are separate from the project owner's other projects. Details are in [setup.md](setup.md).
+- Service account `prepwise-sheets` with no project roles. The key was created by the project owner and written to `.env` by a local command without being displayed. The database password was set by the project owner.
+- `prepwise check-config --live` connects to each configured service and exits 1 on failure. Live result: **database OK (Postgres 17.12), Google OK**. Errors report only the exception class, never hosts, users or keys.
+- Fix: blank values in `.env` now count as unset (`env_ignore_empty`). Before, an empty Brevo key showed as "configured".
+- Dependencies: `psycopg[binary]`, `google-auth[requests]`. Tests: 52 passing, 99.8% coverage. The new tests run without network and check that no secret reaches the output.
+
+**Deferred to the stage that uses them:** Brevo key and sender (Stage 6), GitHub Actions secrets (Stage 6), Streamlit Cloud app (Stage 7).
+**Next:** Stage 5 part 2: SQL migrations (data model + D2 tables, RLS policies, the `core_item_day` view), `prepwise migrate`, and an RLS isolation test against Supabase.
+
+## 2026-12-09 · Stage 5: accounts and infrastructure (part 2: database)
+**Done**
+- Migrations in `supabase/migrations/`: 14 tables (brief §6 + D2), constraints matching `prepwise.costs` (0 ≤ salvage ≤ cost < price), `sold_qty` generated, run-lock index, a trigger that stops changes to experiment days once they've started, the indexes from the brief, and the `core_item_day` view with security_invoker.
+- Row-level security per [D3](decision-log.md): the owner view is limited to one business via the hashed link token; wrong or missing token → 0 rows; control-day recommendations hidden; operator tables not granted; Supabase API roles have no table access.
+- `prepwise migrate` (checksummed ledger, one transaction per file, `--dry-run`). **Applied to Supabase**; a re-run applies nothing.
+- `tests/test_database.py` (22 tests): idempotent and tamper-proof migrations, RLS on every table, no API-role access, constraints, run lock, experiment lock, cross-business isolation for reads and writes, blinding, and **the ₹ rule in SQL equals `money_lost` in Python** (the check promised in D2, done early).
+- CI: a Postgres 17 service container runs the database tests on every push.
+- Tests: 76 passing with a database, 97% coverage; 54 passing + 22 skipped without one.
+
+**Next:** Stage 5 part 3: Sheet template generator (FR-3), onboarding CLI (`prepwise onboard`, item import, owner token), holiday calendar load.

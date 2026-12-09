@@ -6,12 +6,15 @@ assign-experiment, report, export-powerbi, delete-business).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 import typer
+from pydantic import SecretStr
 
-from prepwise import __version__
+from prepwise import __version__, connectivity
 from prepwise.config import get_settings
+from prepwise.connectivity import ServiceCheckError
 
 app = typer.Typer(help="Prepwise: demand planning for small food businesses.", no_args_is_help=True)
 
@@ -23,18 +26,65 @@ def version() -> None:
 
 
 @app.command()
-def check_config() -> None:
+def check_config(
+    live: bool = typer.Option(False, "--live", help="Also connect to each configured service."),
+) -> None:
     """Validate settings and report which services are configured (never prints secrets)."""
     settings = get_settings()
-    services = {
-        "database": settings.database_url is not None,
-        "google_sheets": settings.google_service_account_json is not None,
-        "brevo_email": settings.brevo_api_key is not None,
-    }
     typer.echo(f"environment: {settings.environment.value}")
     typer.echo(f"timezone: {settings.timezone}")
-    for name, ok in services.items():
-        typer.echo(f"{name}: {'configured' if ok else 'not configured'}")
+    failed = False
+
+    def report(name: str, secret: SecretStr | None, check: Callable[[SecretStr], str]) -> None:
+        nonlocal failed
+        if secret is None:
+            typer.echo(f"{name}: not configured")
+            return
+        if not live:
+            typer.echo(f"{name}: configured")
+            return
+        try:
+            typer.echo(f"{name}: OK ({check(secret)})")
+        except ServiceCheckError as exc:
+            failed = True
+            typer.echo(f"{name}: FAILED ({exc})")
+
+    timeout = settings.http_timeout_s
+    report(
+        "database",
+        settings.database_url,
+        lambda s: f"Postgres {connectivity.check_database(s, timeout)}",
+    )
+    report(
+        "google_sheets",
+        settings.google_service_account_json,
+        lambda s: connectivity.check_google(s, timeout),
+    )
+    report("brevo_email", settings.brevo_api_key, lambda _: "key present; checked in Stage 6")
+    if failed:
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def migrate(
+    dry_run: bool = typer.Option(False, "--dry-run", help="List pending migrations only."),
+) -> None:
+    """Apply pending SQL migrations from supabase/migrations to the configured database."""
+    from prepwise import db
+
+    settings = get_settings()
+    migrations = db.load_migrations()
+    try:
+        with db.connect(settings.require_database(), settings.http_timeout_s) as conn:
+            if dry_run:
+                todo = db.pending(conn, migrations)
+                typer.echo(", ".join(m.name for m in todo) or "nothing to apply")
+                return
+            applied = db.migrate(conn, migrations)
+    except db.MigrationError as exc:
+        typer.echo(f"migration error: {exc}", err=True)
+        raise typer.Exit(code=1) from None
+    typer.echo(f"applied: {', '.join(applied)}" if applied else "already up to date")
 
 
 @app.command()
